@@ -1,0 +1,136 @@
+# API reference
+
+Base URL: `/api/v1` (development: `http://localhost:4000/api/v1`, also proxied by Vite at
+`http://localhost:5173/api/v1`).
+
+## Conventions
+
+| Topic       | Rule                                                                                                                                                                                                                                                        |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Success     | `200`/`201` with `{ "data": ... }`. `204` with no body for logout and deletes.                                                                                                                                                                              |
+| Errors      | `{ "error": { "code": "...", "message": "...", "fieldErrors": { "field": ["..."] } } }`. `fieldErrors` only appears on validation errors.                                                                                                                   |
+| Auth        | Session cookie `nexus_sid` (HttpOnly, SameSite=Lax, Secure in production). Send requests with credentials.                                                                                                                                                  |
+| CSRF        | Every non-GET request must include `X-Requested-With: nexus`. If an `Origin` header is sent, it must be in `CLIENT_ORIGIN`.                                                                                                                                 |
+| Workspace   | Endpoints marked **WS** need `X-Workspace-Id: <workspaceId>`. Non-members get `404 NOT_FOUND`.                                                                                                                                                              |
+| Money       | Decimal strings with two places, e.g. `"1234.50"`, in the workspace currency.                                                                                                                                                                               |
+| Times       | ISO 8601 UTC instants. Calendar dates are `YYYY-MM-DD` in the workspace timezone.                                                                                                                                                                           |
+| Rate limits | All API calls: 3,000 per 15 min per IP. Sign-in and sign-up: `AUTH_RATE_LIMIT_MAX` (default 20) per 15 min. Password change: half of that, minimum 5. Import preview and confirm: 60 per 15 min. Limits return `429 RATE_LIMITED` with `RateLimit` headers. |
+
+### Error codes
+
+| Status | Code                     | When                                                                         |
+| ------ | ------------------------ | ---------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`       | Body or query failed validation (see `fieldErrors`)                          |
+| 401    | `UNAUTHENTICATED`        | No session, or the session expired                                           |
+| 401    | `INVALID_CREDENTIALS`    | Wrong email or password (one generic message for both)                       |
+| 403    | `FORBIDDEN`              | Role not allowed to perform the action                                       |
+| 403    | `CSRF_REJECTED`          | Missing `X-Requested-With` header or origin not allowed                      |
+| 404    | `NOT_FOUND`              | Unknown route or resource, or a workspace you are not a member of            |
+| 409    | `EMAIL_UNAVAILABLE`      | Registration with an email that cannot be used (deliberately vague)          |
+| 409    | `IMPORT_DUPLICATE`       | The same file was already imported                                           |
+| 409    | `CONFLICT`               | State conflict, e.g. an import that is already confirmed                     |
+| 410    | `IMPORT_EXPIRED`         | Preview older than 60 minutes                                                |
+| 413    | `PAYLOAD_TOO_LARGE`      | Upload larger than 2 MB                                                      |
+| 415    | `UNSUPPORTED_MEDIA_TYPE` | Upload is not a `.csv`                                                       |
+| 422    | `IMPORT_INVALID`         | Unreadable CSV, missing or unknown columns, too many rows, nothing to import |
+| 429    | `RATE_LIMITED`           | Too many requests                                                            |
+| 500    | `INTERNAL_ERROR`         | Unexpected error. Details are logged with a request ID, never returned       |
+
+## Health
+
+`GET /health` returns `200 { data: { status: "ok", database: "up", uptimeSeconds, version, timestamp } }`,
+or `503` with `status: "degraded"` when the database is unreachable. No authentication needed.
+
+## Auth
+
+| Method | Path             | Body                                       | Result                                                                                                                                       |
+| ------ | ---------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/auth/register` | `{ name, email, password, workspaceName }` | `201` session payload. Sets the cookie and creates a workspace you own. Password: 10–128 characters with at least one letter and one number. |
+| `POST` | `/auth/login`    | `{ email, password }`                      | `200` session payload. Sets the cookie.                                                                                                      |
+| `POST` | `/auth/logout`   | none                                       | `204`. Ends the session and clears the cookie.                                                                                               |
+| `GET`  | `/auth/me`       | none                                       | `200` session payload                                                                                                                        |
+
+Session payload: `{ user: { id, name, email, createdAt }, workspaces: [{ id, name, role, currency, timezone, isDemo }] }`.
+
+`GET /workspaces` returns the same workspace list.
+
+## Dashboard (WS, all roles)
+
+Shared query parameters:
+
+| Param        | Values                                                              | Default        |
+| ------------ | ------------------------------------------------------------------- | -------------- |
+| `preset`     | `last_7_days`, `last_30_days`, `last_90_days`, `custom`             | `last_30_days` |
+| `from`, `to` | `YYYY-MM-DD`; required when `preset=custom`; at most 731 days apart | none           |
+
+| Method | Path                       | Extra params                                                | Returns                                                                                                                                                                   |
+| ------ | -------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/dashboard/summary`       | `compare=true\|false` (default `true`)                      | `range`, `comparisonRange`, `metrics` (totalRevenue, totalOrders, activeCustomers, averageOrderValue, conversionRate), `statusCounts`                                     |
+| `GET`  | `/dashboard/revenue-trend` | `granularity=day\|week\|month`, `compare` (default `false`) | `points: [{ bucket, label, revenue, orders }]`. When comparing, each point also has `previousRevenue` and `previousOrders` for the matching bucket of the previous period |
+| `GET`  | `/dashboard/breakdowns`    | none                                                        | `byChannel`, `byCategory` (`{ key, label, revenue, orders, share }`), `topProducts`                                                                                       |
+
+Each metric has a `comparison`: `{ previous, change, trend }`. `change` is a fraction (`0.25` means +25%)
+or `null` when the previous value is 0. See the metric rules in [architecture.md](architecture.md#metric-rules).
+
+## Reports (WS)
+
+`GET /reports/orders` (all roles)
+
+| Param              | Notes                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `from`, `to`       | Optional `YYYY-MM-DD`                                                                          |
+| `q`                | Case-insensitive search of order reference, customer name and product name. Max 100 characters |
+| `status`           | Repeat the parameter or comma-separate: `status=paid,completed`                                |
+| `channel`          | Same format as `status`                                                                        |
+| `categoryId`       | Only orders containing a product in this category                                              |
+| `sort`             | `orderDate` (default), `total`, `status`                                                       |
+| `dir`              | `desc` (default) or `asc`                                                                      |
+| `page`, `pageSize` | `page` starts at 1. `pageSize` is 1–100, default 25                                            |
+
+Returns `{ items, page, pageSize, total, totalPages, filteredTotal, currency }`. Unlike the
+dashboard, the report includes orders of every status.
+
+`GET /reports/categories` returns `[{ id, name }]` for the filter.
+
+`GET /exports/orders.csv` takes the same filters (without paging) and streams a CSV attachment
+with a UTF-8 BOM. Values that start with `= + - @` are prefixed with `'` to block formula injection.
+
+## Imports (WS, all roles)
+
+| Method | Path                    | Notes                                                                                                                                                                                                    |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/imports/template.csv` | Template with header and example rows                                                                                                                                                                    |
+| `GET`  | `/imports`              | The 20 most recent jobs: `[{ id, filename, status, totalRows, acceptedRows, rejectedRows, ordersCreated, importedBy, createdAt, completedAt }]`                                                          |
+| `GET`  | `/imports/:id`          | One job                                                                                                                                                                                                  |
+| `POST` | `/imports/preview`      | `multipart/form-data` with field `file`. Returns `201 { importId, totalRows, acceptedRows, rejectedRows, acceptedOrders, errors: [{ row, column?, message }], errorsTruncated, previewRows, expiresAt }` |
+| `POST` | `/imports/confirm`      | `{ importId }`. Only the uploader can confirm, and only before `expiresAt`. Returns the completed job                                                                                                    |
+
+Columns: `order_reference`, `order_date`, `customer_name`, `customer_email?`, `status`, `channel`,
+`product_name`, `sku?`, `category`, `quantity`, `unit_price`. The template and the in-app
+"CSV format" panel describe each column.
+
+## Settings
+
+| Method   | Path                          | Who                                    | Body                                                                                                             |
+| -------- | ----------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `PATCH`  | `/settings/profile`           | signed in                              | `{ name }`                                                                                                       |
+| `POST`   | `/settings/profile/password`  | signed in                              | `{ currentPassword, newPassword }`. Revokes your other sessions                                                  |
+| `GET`    | `/settings/workspace`         | WS, all roles                          | none                                                                                                             |
+| `PATCH`  | `/settings/workspace`         | WS, owner/admin                        | Any of `{ name, currency, timezone }`. Currency is one of USD, EUR, GBP, NGN, CAD, AUD. Timezone is an IANA name |
+| `GET`    | `/settings/members`           | WS, all roles                          | none                                                                                                             |
+| `PATCH`  | `/settings/members/:memberId` | WS, owner                              | `{ role: "admin" \| "analyst" }`                                                                                 |
+| `DELETE` | `/settings/members/:memberId` | WS, owner (admins may remove analysts) | none                                                                                                             |
+
+You cannot change your own membership, and the owner's membership cannot be changed.
+
+## Example
+
+```bash
+# Sign in (stores the cookie in a jar), then read the summary for a workspace.
+curl -c jar.txt -H 'Content-Type: application/json' -H 'X-Requested-With: nexus' \
+  -d '{"email":"demo@example.com","password":"<your SEED_DEMO_PASSWORD>"}' \
+  http://localhost:4000/api/v1/auth/login
+
+curl -b jar.txt -H 'X-Workspace-Id: <workspace id from the login response>' \
+  'http://localhost:4000/api/v1/dashboard/summary?preset=last_7_days'
+```
