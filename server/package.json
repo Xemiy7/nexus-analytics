@@ -1,0 +1,51 @@
+{
+  "name": "@nexus/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nexus Analytics REST API (Express + Prisma + MySQL).",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "dotenv -e ../.env -- tsx watch src/server.ts",
+    "build": "tsup",
+    "start": "dotenv -e ../.env -- node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "dotenv -e ../.env -- vitest run",
+    "test:watch": "dotenv -e ../.env -- vitest",
+    "db:generate": "prisma generate",
+    "db:migrate": "dotenv -e ../.env -- prisma migrate dev",
+    "db:deploy": "dotenv -e ../.env -- prisma migrate deploy",
+    "db:seed": "dotenv -e ../.env -- tsx prisma/seed.ts",
+    "db:reset": "dotenv -e ../.env -- prisma migrate reset --force --skip-seed && npm run db:seed",
+    "postinstall": "prisma generate"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.20.7",
+    "@types/supertest": "^7.2.1",
+    "dotenv-cli": "^11.1.0",
+    "prisma": "^6.19.3",
+    "supertest": "^7.3.2",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@nexus/shared": "*",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/client": "^6.19.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "csv-parse": "^5.6.0",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "pino": "^10.4.0",
+    "pino-http": "^10.5.0"
+  }
+}

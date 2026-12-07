@@ -1,0 +1,261 @@
+// Nexus Analytics data model.
+// Conventions:
+//   - Every tenant-owned table carries workspaceId; services always filter by it.
+//   - Money is DECIMAL(12,2); never FLOAT/DOUBLE.
+//   - DateTime columns are stored in UTC (DATETIME(3)); the API renders them in the workspace timezone.
+//   - Composite unique keys that start with workspaceId keep natural keys unique per tenant only.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  active
+  disabled
+}
+
+enum Role {
+  owner
+  admin
+  analyst
+}
+
+enum OrderStatus {
+  pending
+  paid
+  processing
+  completed
+  cancelled
+  refunded
+}
+
+enum Channel {
+  online_store
+  mobile_app
+  marketplace
+  wholesale
+}
+
+enum ImportStatus {
+  previewed
+  completed
+  failed
+  expired
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String     @db.VarChar(80)
+  email        String     @unique @db.VarChar(254)
+  passwordHash String     @db.VarChar(255)
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  memberships WorkspaceMember[]
+  sessions    Session[]
+  importJobs  ImportJob[]
+  auditLogs   AuditLog[]
+}
+
+/// Server-side session. Only a SHA-256 hash of the cookie token is stored, so a database
+/// leak does not expose usable session cookies.
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique @db.Char(64)
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  userAgent  String?  @db.VarChar(255)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(80)
+  currency  String   @default("USD") @db.Char(3)
+  timezone  String   @default("UTC") @db.VarChar(64)
+  /// Marks workspaces populated by the demo seed so the UI can label sample data.
+  isDemo    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members      WorkspaceMember[]
+  customers    Customer[]
+  categories   Category[]
+  products     Product[]
+  orders       Order[]
+  trafficDays  TrafficDaily[]
+  importJobs   ImportJob[]
+  auditLogs    AuditLog[]
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        Role     @default(analyst)
+  joinedAt    DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String   @db.VarChar(120)
+  email       String?  @db.VarChar(254)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  orders    Order[]
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId, name])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String   @db.VarChar(80)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  products  Product[]
+
+  @@unique([workspaceId, name])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  workspaceId String
+  categoryId  String
+  name        String   @db.VarChar(120)
+  sku         String?  @db.VarChar(40)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems OrderItem[]
+
+  @@unique([workspaceId, name])
+  @@unique([workspaceId, sku])
+  @@index([categoryId])
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  workspaceId String
+  customerId  String
+  reference   String      @db.VarChar(40)
+  orderDate   DateTime
+  status      OrderStatus
+  channel     Channel
+  currency    String      @db.Char(3)
+  subtotal    Decimal     @db.Decimal(12, 2)
+  total       Decimal     @db.Decimal(12, 2)
+  /// Set when the order arrived through a CSV import.
+  importJobId String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  importJob ImportJob?  @relation(fields: [importJobId], references: [id], onDelete: SetNull)
+  items     OrderItem[]
+
+  @@unique([workspaceId, reference])
+  @@index([workspaceId, orderDate])
+  @@index([workspaceId, status, orderDate])
+  @@index([workspaceId, channel, orderDate])
+  @@index([customerId])
+  @@index([importJobId])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  unitPrice Decimal @db.Decimal(12, 2)
+  lineTotal Decimal @db.Decimal(12, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+/// Daily storefront sessions (visits). Conversion rate is only computed where this data exists.
+model TrafficDaily {
+  id          String   @id @default(cuid())
+  workspaceId String
+  /// Calendar day in the workspace timezone.
+  date        DateTime @db.Date
+  sessions    Int
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, date])
+}
+
+model ImportJob {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  userId        String
+  filename      String       @db.VarChar(255)
+  /// SHA-256 of the uploaded file; a completed job with the same hash blocks a re-import.
+  fileHash      String       @db.Char(64)
+  status        ImportStatus
+  totalRows     Int
+  acceptedRows  Int
+  rejectedRows  Int
+  ordersCreated Int          @default(0)
+  /// Validated, normalised rows held between preview and confirm. Cleared after completion.
+  payload       Json?
+  /// Row-level validation errors (capped) shown in the preview and the job summary.
+  errors        Json?
+  expiresAt     DateTime
+  createdAt     DateTime     @default(now())
+  completedAt   DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  orders    Order[]
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, fileHash])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String?
+  action      String   @db.VarChar(64)
+  entityType  String   @db.VarChar(40)
+  entityId    String?  @db.VarChar(40)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+}
