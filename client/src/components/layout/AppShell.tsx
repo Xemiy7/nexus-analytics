@@ -1,6 +1,18 @@
 import { ROLE_LABELS } from '@nexus/shared';
 import { useMutation } from '@tanstack/react-query';
-import { BarChart3, FileSpreadsheet, LayoutDashboard, LogOut, Menu, Receipt, Settings, Upload, X } from 'lucide-react';
+import {
+  BarChart3,
+  FileSpreadsheet,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Receipt,
+  Scale,
+  Settings,
+  Upload,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useSession } from '../../features/auth/session';
@@ -25,6 +37,8 @@ function useNavItems(): NavItem[] {
     ...(can('recordSales')
       ? [{ to: '/sales/new', label: 'Record sale', icon: <Receipt className="size-4" aria-hidden /> }]
       : []),
+    { to: '/expenses', label: 'Expenses', icon: <Wallet className="size-4" aria-hidden /> },
+    { to: '/profit-loss', label: 'Profit & Loss', icon: <Scale className="size-4" aria-hidden /> },
     ...(can('importData')
       ? [{ to: '/imports', label: 'Import data', icon: <Upload className="size-4" aria-hidden /> }]
       : []),

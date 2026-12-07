@@ -27,7 +27,7 @@ export function setUnauthenticatedHandler(handler: (() => void) | null) {
   onUnauthenticated = handler;
 }
 
-type Query = Record<string, string | number | boolean | string[] | undefined | null>;
+export type Query = Record<string, string | number | boolean | string[] | undefined | null>;
 
 export function toSearchParams(query: Query = {}): URLSearchParams {
   const params = new URLSearchParams();

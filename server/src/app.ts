@@ -14,7 +14,9 @@ import { csrfProtection } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiLimiter } from './middleware/rateLimit';
 import { authRouter } from './modules/auth/auth.routes';
+import { accountingRouter } from './modules/accounting/accounting.routes';
 import { catalogRouter } from './modules/catalog/catalog.routes';
+import { expensesRouter } from './modules/expenses/expenses.routes';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { importsRouter } from './modules/imports/imports.routes';
 import { ordersRouter } from './modules/orders/orders.routes';
@@ -90,6 +92,8 @@ export function createApp() {
   api.use('/imports', authenticate, requireWorkspace, importsRouter);
   api.use('/orders', authenticate, requireWorkspace, ordersRouter);
   api.use('/catalog', authenticate, requireWorkspace, catalogRouter);
+  api.use('/expenses', authenticate, requireWorkspace, expensesRouter);
+  api.use('/accounting', authenticate, requireWorkspace, accountingRouter);
   api.use(notFoundHandler);
 
   app.use('/api/v1', api);

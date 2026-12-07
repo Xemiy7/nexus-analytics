@@ -8,8 +8,8 @@
  *
  * Usage: SEED_DEMO_PASSWORD=... npm run db:seed
  */
-import { PrismaClient, type Channel, type OrderStatus, type Prisma } from '@prisma/client';
-import { centsToDecimal } from '@nexus/shared';
+import { PrismaClient, type Channel, type ExpenseCategory, type OrderStatus, type Prisma } from '@prisma/client';
+import { centsToDecimal, REVENUE_STATUSES } from '@nexus/shared';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from '../src/modules/auth/password';
@@ -155,6 +155,7 @@ async function clearDemoWorkspaces() {
   const ids = demo.map((w) => w.id);
   if (!ids.length) return;
   const scope = { workspaceId: { in: ids } };
+  await prisma.expense.deleteMany({ where: scope });
   await prisma.orderItem.deleteMany({ where: { order: scope } });
   await prisma.order.deleteMany({ where: scope });
   await prisma.product.deleteMany({ where: scope });
@@ -313,7 +314,120 @@ async function seedWorkspace(
   }
   await prisma.trafficDaily.createMany({ data: traffic });
 
-  return { workspace, orders: orders.length, items: items.length };
+  const expenses = expenseRows(workspace.id, fx, orders, today, addDays(today, -(fx.days - 1)));
+  await prisma.expense.createMany({ data: expenses });
+
+  return { workspace, orders: orders.length, items: items.length, expenses: expenses.length };
+}
+
+/* --------------------------------- Expenses --------------------------------- */
+
+const VENDORS = {
+  cost_of_goods: ['Kilnworth Ceramics Supply', 'Fernhollow Textiles', 'Brightmoor Wholesale'],
+  shipping: ['Parcelwing Couriers', 'Tidewater Freight'],
+  marketing: ['Lumen Ads Network', 'Sparrowline Social', 'Brookfield Print Co.'],
+  rent: ['Harlow Street Properties'],
+  salaries: ['Payroll'],
+  software: ['Stackmint', 'Ledgerleaf', 'Shopkeep Cloud'],
+  utilities: ['Riverbend Power & Water'],
+  fees: ['Payment processor'],
+  taxes: ['Revenue office'],
+} as const satisfies Partial<Record<ExpenseCategory, readonly string[]>>;
+
+/**
+ * Realistic monthly costs for a demo workspace, scaled to its own revenue: cost of goods, shipping
+ * and payment fees track each month's sales; rent, salaries, software and utilities are fixed;
+ * taxes are paid quarterly. Uses its own random stream so orders and traffic stay unchanged.
+ */
+function expenseRows(
+  workspaceId: string,
+  fx: WorkspaceFixture,
+  orders: Prisma.OrderCreateManyInput[],
+  today: string,
+  firstDay: string,
+): Prisma.ExpenseCreateManyInput[] {
+  const rng = mulberry32(fx.seed + 7);
+  const revenueByMonth = new Map<string, number>();
+  for (const order of orders) {
+    if (!(REVENUE_STATUSES as readonly string[]).includes(order.status)) continue;
+    const month = formatInTimeZone(order.orderDate as Date, fx.timezone, 'yyyy-MM');
+    revenueByMonth.set(month, (revenueByMonth.get(month) ?? 0) + Math.round(Number(order.total) * 100));
+  }
+  const full = [...revenueByMonth.values()];
+  const average = full.reduce((a, b) => a + b, 0) / Math.max(1, full.length);
+
+  const rows: Prisma.ExpenseCreateManyInput[] = [];
+  const add = (date: string, category: ExpenseCategory, description: string, vendor: string | null, cents: number) => {
+    if (date < firstDay || date > today || cents <= 0) return;
+    rows.push({
+      workspaceId,
+      spentOn: new Date(`${date}T00:00:00Z`),
+      category,
+      description,
+      vendor,
+      amount: centsToDecimal(Math.round(cents)),
+      currency: fx.currency,
+    });
+  };
+  const jitter = (base: number, spread: number) => base * (1 - spread + rng() * spread * 2);
+
+  for (let month = firstDay.slice(0, 7); month <= today.slice(0, 7);) {
+    const day = (d: number) => `${month}-${String(d).padStart(2, '0')}`;
+    const [y, m] = month.split('-').map(Number) as [number, number];
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const revenue = revenueByMonth.get(month) ?? 0;
+
+    add(
+      day(Math.min(last, 5)),
+      'cost_of_goods',
+      'Stock purchase',
+      pick(rng, VENDORS.cost_of_goods),
+      revenue * jitter(0.22, 0.1),
+    );
+    add(
+      day(Math.min(last, 19)),
+      'cost_of_goods',
+      'Restock order',
+      pick(rng, VENDORS.cost_of_goods),
+      revenue * jitter(0.18, 0.1),
+    );
+    add(
+      day(Math.min(last, 14)),
+      'shipping',
+      'Outbound shipping, first half',
+      VENDORS.shipping[0],
+      revenue * jitter(0.035, 0.15),
+    );
+    add(day(last), 'shipping', 'Outbound shipping, second half', VENDORS.shipping[0], revenue * jitter(0.035, 0.15));
+    add(day(last), 'fees', 'Card and marketplace fees', VENDORS.fees[0], revenue * 0.029);
+    const campaigns = int(rng, 1, 3);
+    for (let c = 0; c < campaigns; c++) {
+      add(
+        day(int(rng, 2, Math.min(last, 26))),
+        'marketing',
+        pick(rng, ['Search ads', 'Social campaign', 'Catalogue mailer', 'Influencer feature']),
+        pick(rng, VENDORS.marketing),
+        (average * jitter(0.08, 0.3)) / campaigns,
+      );
+    }
+    add(day(1), 'rent', 'Warehouse and studio rent', VENDORS.rent[0], average * 0.07);
+    add(day(Math.min(last, 28)), 'salaries', 'Monthly payroll', VENDORS.salaries[0], average * 0.16);
+    add(day(3), 'software', 'Storefront subscription', VENDORS.software[2], 7900);
+    add(day(3), 'software', 'Accounting software', VENDORS.software[1], 3200);
+    add(day(9), 'software', 'Email and design tools', VENDORS.software[0], jitter(6500, 0.1));
+    add(
+      day(Math.min(last, 12)),
+      'utilities',
+      'Electricity and water',
+      VENDORS.utilities[0],
+      average * jitter(0.009, 0.2),
+    );
+    if (m % 3 === 1)
+      add(day(Math.min(last, 20)), 'taxes', 'Quarterly tax payment', VENDORS.taxes[0], average * 3 * 0.03);
+
+    month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+  return rows;
 }
 
 async function upsertUser(email: string, name: string, passwordHash: string) {
@@ -347,8 +461,8 @@ async function main() {
   ]);
   const hc = await seedWorkspace(HARBOR, [{ userId: owner.id, role: 'owner' }]);
 
-  console.log(`Seeded "${nw.workspace.name}": ${nw.orders} orders, ${nw.items} order lines.`);
-  console.log(`Seeded "${hc.workspace.name}": ${hc.orders} orders, ${hc.items} order lines.`);
+  console.log(`Seeded "${nw.workspace.name}": ${nw.orders} orders, ${nw.items} order lines, ${nw.expenses} expenses.`);
+  console.log(`Seeded "${hc.workspace.name}": ${hc.orders} orders, ${hc.items} order lines, ${hc.expenses} expenses.`);
   console.log(
     'Demo accounts (password = SEED_DEMO_PASSWORD): demo@example.com (owner), admin@example.com, analyst@example.com',
   );

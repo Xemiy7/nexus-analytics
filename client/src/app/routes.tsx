@@ -1,5 +1,8 @@
 import type { RouteObject } from 'react-router';
 import { AppShell } from '../components/layout/AppShell';
+import { EditExpensePage, NewExpensePage } from '../features/accounting/ExpenseFormPage';
+import { ExpensesPage } from '../features/accounting/ExpensesPage';
+import { ProfitLossPage } from '../features/accounting/ProfitLossPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
@@ -31,6 +34,10 @@ export const routes: RouteObject[] = [
           { path: 'sales/new', element: <NewSalePage /> },
           { path: 'sales/:id', element: <SaleDetailPage /> },
           { path: 'sales/:id/edit', element: <EditSalePage /> },
+          { path: 'expenses', element: <ExpensesPage /> },
+          { path: 'expenses/new', element: <NewExpensePage /> },
+          { path: 'expenses/:id', element: <EditExpensePage /> },
+          { path: 'profit-loss', element: <ProfitLossPage /> },
           { path: 'imports', element: <ImportPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <NotFoundPage /> },

@@ -29,6 +29,8 @@ one file: `npm run test --workspace server -- tests/api/imports.test.ts`.
   - reports: filters, search, sorting, pagination, CSV export content and injection escaping
   - imports: preview counts and errors, all-or-nothing orders, duplicate file (409), existing references, expiry (410), uploader-only confirm, double confirm
   - sales: exact totals, generated and duplicate references, date placement in the workspace timezone, future dates rejected, customer and product reuse or creation, category conflicts, visibility on the dashboard and in reports, stale-edit 409, role rules for create and delete, audit entries, tenancy, catalogue lookups
+  - expenses: exact amounts, field validation, future dates, stale-edit 409, delete rights, audit entries, tenancy, ledger filters, search, sorting, paging and totals, CSV export with formula escaping
+  - Profit & Loss: monthly income and expenses in the workspace timezone (an order at 03:00 UTC on 1 March counts in February in New York), refunded orders excluded, totals, margin, category breakdown, empty periods, default and invalid periods
   - settings: profile, password change revokes other sessions, workspace edits, member rules
 
 **Database safety.** `tests/globalSetup.ts` runs `prisma migrate deploy` against `TEST_DATABASE_URL`
@@ -45,6 +47,8 @@ unhandled request fails the test.
 - reports: filters from the URL, reset, debounced search, empty state, server sort and pagination
 - imports: client-side file checks, preview with row errors, confirm, duplicate rejection, nothing-to-import state
 - sales: recording with new and existing customers and products, exact running totals, validation and server field errors, unsaved-changes prompt, edit with `expectedUpdatedAt`, stale-edit message, detail page, delete confirmation, analysts can't delete, report links
+- expenses: ledger, filters in the URL, empty and error states, add, validation, edit with `expectedUpdatedAt`, server field errors, stale-edit message, delete confirmation, analysts can't delete
+- Profit & Loss: totals, loss months, net loss and missing margin, category links, period switching, invalid custom periods, empty state
 - formatting: money, signed changes, calendar ranges, workspace-timezone times
 
 The jsdom setup (`client/tests/setup.ts`) gives Recharts a fixed container size, because jsdom has
@@ -57,8 +61,9 @@ Before a release, run the app (`npm run dev`) against seeded data and go through
 sign-in, wrong password, every dashboard preset, the trend table, report filters and export,
 a CSV preview with a deliberately bad row, confirm, re-upload of the same file (rejected), the
 downloaded template (imports with zero rejections), recording a sale with a new product, a
-duplicate reference (rejected), editing and deleting that sale, settings as owner and as analyst, sign-out,
-and the dashboard, reports and sale form at a 390 px mobile width with no horizontal overflow.
+duplicate reference (rejected), editing and deleting that sale, adding, editing and deleting an
+expense and checking that Profit & Loss changes by exactly that amount, settings as owner and as analyst, sign-out,
+and the dashboard, reports, sale form, expenses and Profit & Loss at a 390 px mobile width with no horizontal overflow.
 
 ## CI
 

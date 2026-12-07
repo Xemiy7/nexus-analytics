@@ -14,6 +14,7 @@ let passwordHash: string | undefined;
 
 /** Removes all rows, children first, so each test file starts from an empty database. */
 export async function resetDb() {
+  await prisma.expense.deleteMany();
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
   await prisma.product.deleteMany();

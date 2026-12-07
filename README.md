@@ -60,6 +60,15 @@ validated CSV import.
 - Two people editing the same sale can't overwrite each other: the second save is refused with an explanation.
 - Manual sales count on the dashboard and in reports straight away, and are tagged **Manual** in the orders report.
 
+**Accounting book: expenses and Profit & Loss**
+
+- An expenses ledger with date, category, description, vendor, amount and notes. It has search, category and date filters, sorting, pagination, a total for the filtered expenses, and CSV export.
+- Ten fixed expense categories (cost of goods, shipping, marketing, salaries, rent, software, utilities, fees, taxes, other), so every workspace groups costs the same way.
+- Profit & Loss by month: income (the same revenue the dashboard counts) minus expenses, with net profit or loss, profit margin, a monthly chart, a monthly statement with totals, and a breakdown of where the money went.
+- Choose the last 12 months, this year, last year or any custom span of up to 24 months. Months follow the workspace timezone, and the chosen period is kept in the URL.
+- Editing an expense is protected against overwriting someone else's change. Owners, admins and analysts can record expenses; only owners and admins can delete them.
+- The demo workspaces come with a year of realistic, fictional expenses.
+
 **CSV import**
 
 - Upload a CSV of order lines (up to 2 MB and 5,000 rows).
@@ -85,6 +94,10 @@ validated CSV import.
 | Record a sale                                      | Sale detail                                      |
 | -------------------------------------------------- | ------------------------------------------------ |
 | ![Record a sale](docs/screenshots/record-sale.png) | ![Sale detail](docs/screenshots/sale-detail.png) |
+
+| Profit & Loss                                      | Expenses ledger                            |
+| -------------------------------------------------- | ------------------------------------------ |
+| ![Profit & Loss](docs/screenshots/profit-loss.png) | ![Expenses](docs/screenshots/expenses.png) |
 
 | Settings                                   | Mobile                                                     | Sign in                                |
 | ------------------------------------------ | ---------------------------------------------------------- | -------------------------------------- |
@@ -222,11 +235,11 @@ Run from the repository root:
 
 ## Testing
 
-| Suite                | Tools                                                 | Covers                                                                                                                                                                                     |
-| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `shared` (59 tests)  | Vitest                                                | money arithmetic, comparisons, CSV escaping, schemas                                                                                                                                       |
-| `server` (136 tests) | Vitest + Supertest against a real MySQL test database | auth and sessions, CSRF, tenancy isolation, roles, dashboard maths, reports and export, CSV import (preview, confirm, duplicates, expiry), recording, editing and deleting sales, settings |
-| `client` (41 tests)  | Vitest + Testing Library + MSW                        | sign-in validation and errors, redirects and sign-out, dashboard states, filters in the URL, pagination, import flow, sale form, sale detail and delete, formatting                        |
+| Suite                | Tools                                                 | Covers                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared` (65 tests)  | Vitest                                                | money arithmetic, comparisons, CSV escaping, schemas                                                                                                                                                                   |
+| `server` (153 tests) | Vitest + Supertest against a real MySQL test database | auth and sessions, CSRF, tenancy isolation, roles, dashboard maths, reports and export, CSV import (preview, confirm, duplicates, expiry), recording, editing and deleting sales, expenses and Profit & Loss, settings |
+| `client` (55 tests)  | Vitest + Testing Library + MSW                        | sign-in validation and errors, redirects and sign-out, dashboard states, filters in the URL, pagination, import flow, sale form, sale detail and delete, expenses ledger and form, Profit & Loss, formatting           |
 
 The API tests need MySQL running (`npm run db:up`). They apply migrations to `TEST_DATABASE_URL`
 and refuse any database whose name does not contain `test`. See [docs/testing.md](docs/testing.md).
@@ -252,6 +265,10 @@ Base path `/api/v1`. Responses are `{ "data": ... }` on success and
 | `POST`                 | `/orders`                                           | Record a sale                             |
 | `GET` `PUT` `DELETE`   | `/orders/:id`                                       | Read, edit or delete one sale             |
 | `GET`                  | `/catalog/customers`, `/catalog/products`           | Suggestions for the sale form             |
+| `GET` `POST`           | `/expenses`                                         | Expenses ledger, record an expense        |
+| `GET` `PUT` `DELETE`   | `/expenses/:id`                                     | Read, edit or delete one expense          |
+| `GET`                  | `/expenses/export.csv`                              | Streamed CSV export of the ledger         |
+| `GET`                  | `/accounting/profit-loss`                           | Monthly income, expenses and net profit   |
 | `GET`                  | `/imports`, `/imports/:id`, `/imports/template.csv` | Import history, job detail, template      |
 | `POST`                 | `/imports/preview`, `/imports/confirm`              | Validate an upload, then commit it        |
 | `GET` `PATCH`          | `/settings/workspace`                               | Workspace settings                        |
@@ -278,7 +295,8 @@ The full reference, with query parameters and error codes, is in [docs/api.md](d
 - **No email flows.** There is no password-reset email and no email change.
 - **Conversion rate needs traffic data.** Storefront sessions come from the `TrafficDaily` table, which only the demo seed fills. Without it the card shows "—" instead of a misleading 0%.
 - **Imports run synchronously** within the 2 MB / 5,000-row limit. There is no background queue.
-- **One currency per workspace**, with no FX conversion.
+- **One currency per workspace**, with no FX conversion. Each sale and expense stores the currency it was recorded in, but changing a workspace's currency does not convert existing records, so totals assume a single currency.
+- **Profit & Loss is cash-style.** Income is counted on the sale date and expenses on the day they were paid. There are no accruals, inventory valuation, tax calculation or balance sheet.
 - Light theme only.
 - Docker Compose covers MySQL for local development. There is no production deployment manifest yet; see the deployment notes in [docs/architecture.md](docs/architecture.md#deployment-notes).
 
@@ -289,6 +307,7 @@ The full reference, with query parameters and error codes, is in [docs/api.md](d
 - Traffic data import, so conversion works for non-demo workspaces
 - Background import jobs for larger files
 - Saved report views and scheduled CSV exports
+- Recurring expenses, receipt attachments and budgets per category
 - Dark theme
 - Container image and deployment manifest for the API
 

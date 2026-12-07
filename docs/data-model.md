@@ -19,6 +19,8 @@ erDiagram
   Workspace ||--o{ ImportJob : has
   ImportJob |o--o{ Order : created
   User |o--o{ Order : recorded
+  Workspace ||--o{ Expense : has
+  User |o--o{ Expense : recorded
   Workspace ||--o{ AuditLog : has
 ```
 
@@ -32,20 +34,21 @@ erDiagram
 
 ## Tables
 
-| Table             | Purpose                                                    | Notable columns and keys                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `User`            | Account                                                    | unique `email`, `passwordHash` (Argon2id), `status`                                                                                                          |
-| `Session`         | Server-side session                                        | unique `tokenHash` (SHA-256 of the cookie token), `expiresAt`, `lastUsedAt`                                                                                  |
-| `Workspace`       | Tenant                                                     | `currency` (ISO 4217), `timezone` (IANA), `isDemo`                                                                                                           |
-| `WorkspaceMember` | User ↔ workspace with `role` (`owner`, `admin`, `analyst`) | unique `(userId, workspaceId)`                                                                                                                               |
-| `Customer`        | Buyer within a workspace                                   | optional `email`, unique per workspace                                                                                                                       |
-| `Category`        | Product grouping                                           | unique name per workspace                                                                                                                                    |
-| `Product`         | Catalogue item                                             | `unitPrice`, optional `sku`                                                                                                                                  |
-| `Order`           | One purchase                                               | `reference`, `orderDate`, `status`, `channel`, `subtotal`, `total`, `source` (`manual`, `import`, `seed`), optional `notes`, `importJobId` and `createdById` |
-| `OrderItem`       | Order line                                                 | `quantity`, `unitPrice`, `lineTotal` (= quantity × unitPrice), `position` (line order as entered)                                                            |
-| `TrafficDaily`    | Storefront sessions per day                                | unique `(workspaceId, date)`. Denominator of the conversion rate                                                                                             |
-| `ImportJob`       | CSV upload lifecycle                                       | `fileHash`, `status` (`previewed`, `completed`, `failed`, `expired`), counts, `payload` (normalised rows until confirm), `errors`, `expiresAt`               |
-| `AuditLog`        | Who changed what                                           | `action`, `entityType`, `entityId`, `metadata`                                                                                                               |
+| Table             | Purpose                                                    | Notable columns and keys                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`            | Account                                                    | unique `email`, `passwordHash` (Argon2id), `status`                                                                                                                        |
+| `Session`         | Server-side session                                        | unique `tokenHash` (SHA-256 of the cookie token), `expiresAt`, `lastUsedAt`                                                                                                |
+| `Workspace`       | Tenant                                                     | `currency` (ISO 4217), `timezone` (IANA), `isDemo`                                                                                                                         |
+| `WorkspaceMember` | User ↔ workspace with `role` (`owner`, `admin`, `analyst`) | unique `(userId, workspaceId)`                                                                                                                                             |
+| `Customer`        | Buyer within a workspace                                   | optional `email`, unique per workspace                                                                                                                                     |
+| `Category`        | Product grouping                                           | unique name per workspace                                                                                                                                                  |
+| `Product`         | Catalogue item                                             | `unitPrice`, optional `sku`                                                                                                                                                |
+| `Order`           | One purchase                                               | `reference`, `orderDate`, `status`, `channel`, `subtotal`, `total`, `source` (`manual`, `import`, `seed`), optional `notes`, `importJobId` and `createdById`               |
+| `OrderItem`       | Order line                                                 | `quantity`, `unitPrice`, `lineTotal` (= quantity × unitPrice), `position` (line order as entered)                                                                          |
+| `Expense`         | Money spent by the business                                | `spentOn` (calendar `DATE` in the workspace timezone), `category` (fixed enum), `description`, optional `vendor` and `notes`, `amount`, `currency`, optional `createdById` |
+| `TrafficDaily`    | Storefront sessions per day                                | unique `(workspaceId, date)`. Denominator of the conversion rate                                                                                                           |
+| `ImportJob`       | CSV upload lifecycle                                       | `fileHash`, `status` (`previewed`, `completed`, `failed`, `expired`), counts, `payload` (normalised rows until confirm), `errors`, `expiresAt`                             |
+| `AuditLog`        | Who changed what                                           | `action`, `entityType`, `entityId`, `metadata`                                                                                                                             |
 
 ### Order status rules
 

@@ -3,8 +3,12 @@ import {
   CHANNELS,
   CURRENCIES,
   DATE_PRESETS,
+  EXPENSE_CATEGORIES,
+  EXPENSE_LIMITS,
+  EXPENSE_SORT_FIELDS,
   GRANULARITIES,
   MAX_PAGE_SIZE,
+  MAX_PNL_MONTHS,
   ORDER_REFERENCE_PATTERN,
   ORDER_STATUSES,
   REPORT_SORT_FIELDS,
@@ -242,6 +246,78 @@ export const catalogQuerySchema = z.object({
   q: z.string().trim().max(100, 'Search is too long').optional(),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
+
+/* -------------------------------- Expenses -------------------------------- */
+
+export const expenseInputSchema = z.object({
+  /** Calendar date in the workspace timezone. "Not in the future" needs the timezone, so the API checks it. */
+  spentOn: isoDateSchema.refine((v) => v >= EXPENSE_LIMITS.minDate, 'Date must be in the year 2000 or later'),
+  category: z.enum(EXPENSE_CATEGORIES, { errorMap: () => ({ message: 'Choose a category' }) }),
+  description: z
+    .string()
+    .trim()
+    .min(1, 'Describe the expense')
+    .max(EXPENSE_LIMITS.maxDescription, `Description must be at most ${EXPENSE_LIMITS.maxDescription} characters`),
+  vendor: optionalText(EXPENSE_LIMITS.maxVendor, `Vendor must be at most ${EXPENSE_LIMITS.maxVendor} characters`),
+  amount: z
+    .string()
+    .trim()
+    .min(1, 'Enter an amount')
+    .refine((v) => {
+      const cents = parseMoneyToCents(v);
+      return cents !== null && cents > 0 && cents <= EXPENSE_LIMITS.maxAmountCents;
+    }, 'Use a number above 0 and up to 1000000 with up to two decimals, e.g. 120.50'),
+  notes: optionalText(EXPENSE_LIMITS.maxNotes, `Notes must be at most ${EXPENSE_LIMITS.maxNotes} characters`),
+  /** For edits: the `updatedAt` the form was loaded with. A mismatch means someone else saved first. */
+  expectedUpdatedAt: z.string().datetime().optional(),
+});
+export type ExpenseInput = z.input<typeof expenseInputSchema>;
+export type ExpenseData = z.output<typeof expenseInputSchema>;
+
+export const expensesQuerySchema = z
+  .object({
+    from: isoDateSchema.optional(),
+    to: isoDateSchema.optional(),
+    q: z.string().trim().max(100, 'Search is too long').optional(),
+    category: multiEnum(EXPENSE_CATEGORIES),
+    sort: z.enum(EXPENSE_SORT_FIELDS).default('spentOn'),
+    dir: z.enum(['asc', 'desc']).default('desc'),
+    page: z.coerce.number().int().min(1).max(100_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
+  })
+  .superRefine((v, ctx) => {
+    if (v.from && v.to && v.from > v.to) {
+      ctx.addIssue({ code: 'custom', path: ['to'], message: 'End date must be on or after the start date' });
+    }
+  });
+export type ExpensesQuery = z.output<typeof expensesQuerySchema>;
+
+const monthSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use the YYYY-MM format')
+  .refine((v) => v >= '2000-01', 'Month must be in the year 2000 or later');
+
+/** Number of calendar months from `from` to `to`, inclusive (YYYY-MM strings). */
+export function monthsBetweenInclusive(from: string, to: string): number {
+  const [fy, fm] = from.split('-').map(Number) as [number, number];
+  const [ty, tm] = to.split('-').map(Number) as [number, number];
+  return (ty - fy) * 12 + (tm - fm) + 1;
+}
+
+/** Profit & Loss period. Both ends optional: the API defaults to the 12 months ending this month. */
+export const profitLossQuerySchema = z
+  .object({ from: monthSchema.optional(), to: monthSchema.optional() })
+  .superRefine((v, ctx) => {
+    if (v.from && v.to) {
+      const months = monthsBetweenInclusive(v.from, v.to);
+      if (months < 1) {
+        ctx.addIssue({ code: 'custom', path: ['to'], message: 'End month must be on or after the start month' });
+      } else if (months > MAX_PNL_MONTHS) {
+        ctx.addIssue({ code: 'custom', path: ['from'], message: `Choose at most ${MAX_PNL_MONTHS} months` });
+      }
+    }
+  });
+export type ProfitLossQuery = z.output<typeof profitLossQuerySchema>;
 
 /* --------------------------------- Imports -------------------------------- */
 

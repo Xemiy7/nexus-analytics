@@ -29,7 +29,7 @@ Base URL: `/api/v1` (development: `http://localhost:4000/api/v1`, also proxied b
 | 409    | `EMAIL_UNAVAILABLE`      | Registration with an email that cannot be used (deliberately vague)          |
 | 409    | `IMPORT_DUPLICATE`       | The same file was already imported                                           |
 | 409    | `CONFLICT`               | State conflict, e.g. an import that is already confirmed                     |
-| 409    | `STALE_UPDATE`           | The sale changed after it was opened for editing (`expectedUpdatedAt`)       |
+| 409    | `STALE_UPDATE`           | The sale or expense changed after it was opened for editing                  |
 | 410    | `IMPORT_EXPIRED`         | Preview older than 60 minutes                                                |
 | 413    | `PAYLOAD_TOO_LARGE`      | Upload larger than 2 MB                                                      |
 | 415    | `UNSUPPORTED_MEDIA_TYPE` | Upload is not a `.csv`                                                       |
@@ -126,6 +126,39 @@ written to the audit log.
 `GET /catalog/customers` and `GET /catalog/products` (all roles) take `q` (max 100 characters)
 and `limit` (1–50, default 10). Customers match on name or email; active products on name or SKU.
 They return `[{ id, name, email }]` and `[{ id, name, sku, category: { id, name }, unitPrice }]`.
+
+## Expenses (WS)
+
+| Method   | Path                   | Roles                 | Notes                                                                                             |
+| -------- | ---------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `GET`    | `/expenses`            | all                   | Paginated ledger. Returns `{ items, page, pageSize, total, totalPages, filteredTotal, currency }` |
+| `GET`    | `/expenses/export.csv` | all                   | Same filters, streamed as CSV with a UTF-8 BOM and formula escaping                               |
+| `GET`    | `/expenses/:id`        | all                   | One expense                                                                                       |
+| `POST`   | `/expenses`            | owner, admin, analyst | Record an expense. Returns `201` with the expense                                                 |
+| `PUT`    | `/expenses/:id`        | owner, admin, analyst | Replace an expense's fields                                                                       |
+| `DELETE` | `/expenses/:id`        | owner, admin          | Returns `204`                                                                                     |
+
+Ledger query: `from`, `to` (`YYYY-MM-DD`), `q` (description or vendor, max 100 characters),
+`category` (repeat or comma-separate), `sort` (`spentOn` default, or `amount`), `dir`, `page`,
+`pageSize` (1–100, default 25).
+
+Body for `POST` and `PUT`: `spentOn` (`YYYY-MM-DD`, from 2000-01-01, not in the future in the
+workspace timezone), `category` (`cost_of_goods`, `shipping`, `marketing`, `salaries`, `rent`,
+`software`, `utilities`, `fees`, `taxes`, `other`), `description` (1–200 characters), `vendor?`
+(max 120), `amount` (above 0, up to 1,000,000.00, at most two decimals), `notes?` (max 500), and on
+`PUT` an optional `expectedUpdatedAt` (a mismatch returns `409 STALE_UPDATE`). The expense takes the
+workspace currency. Every create, edit, delete and export is written to the audit log.
+
+## Profit & Loss (WS, all roles)
+
+`GET /accounting/profit-loss?from=YYYY-MM&to=YYYY-MM`. Both ends are optional; the default is the
+12 months ending with the current month in the workspace timezone. At most 24 months.
+
+Returns `{ from, to, timezone, currency, months: [{ month, label, income, expenses, net }],
+totals: { income, expenses, net, margin, sales }, expensesByCategory: [{ category, label, amount,
+share }], generatedAt }`. Income uses the dashboard's revenue rule (paid, processing and completed
+orders, bucketed by their local date). `net` is negative for a loss, and `margin` is `null` when
+there is no income.
 
 ## Imports (WS, all roles)
 

@@ -252,19 +252,20 @@ export function ReportsPage() {
           <label htmlFor="report-category" className="sr-only">
             Category
           </label>
-          <Select
-            id="report-category"
-            value={filters.categoryId}
-            onChange={(e) => update({ categoryId: e.target.value })}
-            className="w-44"
-          >
-            <option value="">All categories</option>
-            {categories.data?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
+          <div className="w-full sm:w-44">
+            <Select
+              id="report-category"
+              value={filters.categoryId}
+              onChange={(e) => update({ categoryId: e.target.value })}
+            >
+              <option value="">All categories</option>
+              {categories.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div className="flex items-center gap-1.5">
             <label className="sr-only" htmlFor="report-from">
               From date

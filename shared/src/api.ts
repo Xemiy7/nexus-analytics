@@ -6,7 +6,16 @@
  * Money is always a decimal string with two fraction digits (e.g. "1234.50").
  * Instants are ISO 8601 UTC strings; calendar dates are YYYY-MM-DD in the workspace timezone.
  */
-import type { Channel, Currency, DatePreset, Granularity, OrderSource, OrderStatus, Role } from './constants';
+import type {
+  Channel,
+  Currency,
+  DatePreset,
+  ExpenseCategory,
+  Granularity,
+  OrderSource,
+  OrderStatus,
+  Role,
+} from './constants';
 import type { Comparison } from './metrics';
 
 export interface ApiSuccess<T> {
@@ -291,6 +300,62 @@ export interface WorkspaceSettingsDto {
   isDemo: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ExpenseDto {
+  id: string;
+  /** Calendar date (YYYY-MM-DD) in the workspace timezone. */
+  spentOn: string;
+  category: ExpenseCategory;
+  description: string;
+  vendor: string | null;
+  amount: string;
+  currency: Currency;
+  notes: string | null;
+  createdBy: { id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpensesPageDto {
+  items: ExpenseDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  /** Sum of every expense matching the filters, not only this page. */
+  filteredTotal: string;
+  currency: Currency;
+}
+
+export interface ProfitLossMonth {
+  /** YYYY-MM */
+  month: string;
+  label: string;
+  income: string;
+  expenses: string;
+  /** income − expenses; negative for a loss. */
+  net: string;
+}
+
+export interface ProfitLossDto {
+  /** First and last month of the statement (YYYY-MM). */
+  from: string;
+  to: string;
+  timezone: string;
+  currency: Currency;
+  months: ProfitLossMonth[];
+  totals: {
+    income: string;
+    expenses: string;
+    net: string;
+    /** net ÷ income, or null when there is no income. */
+    margin: number | null;
+    /** Revenue-bearing sales counted as income. */
+    sales: number;
+  };
+  expensesByCategory: { category: ExpenseCategory; label: string; amount: string; share: number }[];
+  generatedAt: string;
 }
 
 export interface MemberDto {

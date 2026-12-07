@@ -64,11 +64,12 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  memberships   WorkspaceMember[]
-  sessions      Session[]
-  importJobs    ImportJob[]
-  auditLogs     AuditLog[]
-  ordersCreated Order[]           @relation("OrderCreatedBy")
+  memberships     WorkspaceMember[]
+  sessions        Session[]
+  importJobs      ImportJob[]
+  auditLogs       AuditLog[]
+  ordersCreated   Order[]           @relation("OrderCreatedBy")
+  expensesCreated Expense[]         @relation("ExpenseCreatedBy")
 }
 
 /// Server-side session. Only a SHA-256 hash of the cookie token is stored, so a database
@@ -98,14 +99,15 @@ model Workspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members      WorkspaceMember[]
-  customers    Customer[]
-  categories   Category[]
-  products     Product[]
-  orders       Order[]
-  trafficDays  TrafficDaily[]
-  importJobs   ImportJob[]
-  auditLogs    AuditLog[]
+  members     WorkspaceMember[]
+  customers   Customer[]
+  categories  Category[]
+  products    Product[]
+  orders      Order[]
+  expenses    Expense[]
+  trafficDays TrafficDaily[]
+  importJobs  ImportJob[]
+  auditLogs   AuditLog[]
 }
 
 model WorkspaceMember {
@@ -275,4 +277,42 @@ model AuditLog {
   user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+}
+
+enum ExpenseCategory {
+  cost_of_goods
+  shipping
+  marketing
+  salaries
+  rent
+  software
+  utilities
+  fees
+  taxes
+  other
+}
+
+/// Money going out of the business. Together with revenue-bearing orders it forms Profit & Loss.
+model Expense {
+  id          String          @id @default(cuid())
+  workspaceId String
+  /// Calendar day the money was spent, in the workspace timezone.
+  spentOn     DateTime        @db.Date
+  category    ExpenseCategory
+  description String          @db.VarChar(200)
+  vendor      String?         @db.VarChar(120)
+  amount      Decimal         @db.Decimal(12, 2)
+  currency    String          @db.Char(3)
+  notes       String?         @db.VarChar(500)
+  /// The member who recorded the expense (null for seeded data or deleted users).
+  createdById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, spentOn])
+  @@index([workspaceId, category, spentOn])
+  @@index([createdById])
 }

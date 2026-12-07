@@ -62,6 +62,10 @@ export const PERMISSIONS = {
   recordSales: ['owner', 'admin', 'analyst'],
   /** Deleting a sale removes revenue history, so it is limited to owners and admins. */
   deleteSales: ['owner', 'admin'],
+  /** Record and edit expenses. */
+  recordExpenses: ['owner', 'admin', 'analyst'],
+  /** Deleting an expense changes reported profit, so it is limited to owners and admins. */
+  deleteExpenses: ['owner', 'admin'],
   editWorkspace: ['owner', 'admin'],
   manageMembers: ['owner', 'admin'],
 } as const satisfies Record<string, readonly Role[]>;
@@ -135,3 +139,47 @@ export const SALE_LIMITS = {
 export const WORKSPACE_HEADER = 'x-workspace-id';
 export const CSRF_HEADER = 'x-requested-with';
 export const CSRF_HEADER_VALUE = 'nexus';
+
+/* -------------------------------- Expenses -------------------------------- */
+
+/** Fixed expense categories, so Profit & Loss groups costs the same way in every workspace. */
+export const EXPENSE_CATEGORIES = [
+  'cost_of_goods',
+  'shipping',
+  'marketing',
+  'salaries',
+  'rent',
+  'software',
+  'utilities',
+  'fees',
+  'taxes',
+  'other',
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  cost_of_goods: 'Cost of goods',
+  shipping: 'Shipping & delivery',
+  marketing: 'Marketing & ads',
+  salaries: 'Salaries & wages',
+  rent: 'Rent',
+  software: 'Software & subscriptions',
+  utilities: 'Utilities',
+  fees: 'Bank & payment fees',
+  taxes: 'Taxes & licences',
+  other: 'Other',
+};
+
+export const EXPENSE_LIMITS = {
+  maxAmountCents: 100_000_000,
+  maxDescription: 200,
+  maxVendor: 120,
+  maxNotes: 500,
+  minDate: '2000-01-01',
+} as const;
+
+export const EXPENSE_SORT_FIELDS = ['spentOn', 'amount'] as const;
+export type ExpenseSortField = (typeof EXPENSE_SORT_FIELDS)[number];
+
+/** Longest Profit & Loss statement, in months. */
+export const MAX_PNL_MONTHS = 24;

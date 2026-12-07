@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   dateRangeQuerySchema,
+  expenseInputSchema,
+  expensesQuerySchema,
   isoDateSchema,
   loginSchema,
+  monthsBetweenInclusive,
+  profitLossQuerySchema,
   registerSchema,
   reportsQuerySchema,
   saleInputSchema,
@@ -150,5 +154,57 @@ describe('updateWorkspaceSchema', () => {
 
   it('rejects an empty update', () => {
     expect(updateWorkspaceSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('expenseInputSchema', () => {
+  const valid = { spentOn: '2026-11-30', category: 'rent', description: ' Studio rent ', amount: '1200.5' };
+
+  it('trims text and turns blank optional fields into undefined', () => {
+    const parsed = expenseInputSchema.parse({ ...valid, vendor: '  ', notes: '' });
+    expect(parsed).toMatchObject({ description: 'Studio rent', amount: '1200.5' });
+    expect(parsed.vendor).toBeUndefined();
+    expect(parsed.notes).toBeUndefined();
+  });
+
+  it('requires a positive amount with at most two decimals', () => {
+    for (const amount of ['0', '-5', '10.005', 'abc', '', '1000000.01']) {
+      expect(expenseInputSchema.safeParse({ ...valid, amount }).success, amount).toBe(false);
+    }
+    expect(expenseInputSchema.safeParse({ ...valid, amount: '1000000' }).success).toBe(true);
+  });
+
+  it('rejects unknown categories, empty descriptions and dates before 2000', () => {
+    const result = expenseInputSchema.safeParse({
+      ...valid,
+      category: 'yachts',
+      description: ' ',
+      spentOn: '1999-12-31',
+    });
+    expect(result.success).toBe(false);
+    const paths = result.error?.issues.map((i) => i.path.join('.')).sort();
+    expect(paths).toEqual(['category', 'description', 'spentOn']);
+  });
+});
+
+describe('expensesQuerySchema', () => {
+  it('accepts repeated or comma-separated categories and rejects reversed dates', () => {
+    expect(expensesQuerySchema.parse({ category: 'rent,marketing' }).category).toEqual(['rent', 'marketing']);
+    expect(expensesQuerySchema.safeParse({ from: '2026-02-01', to: '2026-01-01' }).success).toBe(false);
+  });
+});
+
+describe('profitLossQuerySchema', () => {
+  it('counts months across years', () => {
+    expect(monthsBetweenInclusive('2025-11', '2026-02')).toBe(4);
+    expect(monthsBetweenInclusive('2026-03', '2026-03')).toBe(1);
+  });
+
+  it('allows up to 24 months in order', () => {
+    expect(profitLossQuerySchema.safeParse({ from: '2025-01', to: '2026-12' }).success).toBe(true);
+    expect(profitLossQuerySchema.safeParse({ from: '2024-12', to: '2026-12' }).success).toBe(false);
+    expect(profitLossQuerySchema.safeParse({ from: '2026-05', to: '2026-04' }).success).toBe(false);
+    expect(profitLossQuerySchema.safeParse({ from: '2026-00' }).success).toBe(false);
+    expect(profitLossQuerySchema.safeParse({}).success).toBe(true);
   });
 });
