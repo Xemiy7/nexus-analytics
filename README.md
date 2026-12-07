@@ -163,29 +163,31 @@ The seed is deterministic and its dates are relative to the day it runs, so rece
 have data. Re-running it replaces only the demo workspaces. To rebuild the database from scratch,
 run `npm run db:reset`, which drops all data in the dev database.
 
-> MySQL is published on host port **3307** so it does not clash with a local MySQL on 3306. Change
-> `MYSQL_PORT` and the URLs in `.env` if you need another port.
+> MySQL listens on **127.0.0.1:3307** only, so it does not clash with a local MySQL on 3306 and is
+> not reachable from your network. Change `MYSQL_PORT` and the URLs in `.env` if you need another
+> port. The compose file has no fallback passwords: `npm run db:up` fails until `.env` sets them.
 
 ## Configuration
 
 All configuration comes from environment variables. The server validates them at startup and
 refuses to boot with an invalid configuration. `.env.example` documents every variable. Never commit `.env`.
 
-| Variable                                              | Default                 | Purpose                                                              |
-| ----------------------------------------------------- | ----------------------- | -------------------------------------------------------------------- |
-| `DATABASE_URL`                                        | none (required)         | MySQL connection string for the app                                  |
-| `TEST_DATABASE_URL`                                   | none (tests only)       | Separate database for API tests. Its name must contain `test`        |
-| `PORT`                                                | `4000`                  | API port                                                             |
-| `NODE_ENV`                                            | `development`           | `development`, `test` or `production`                                |
-| `CLIENT_ORIGIN`                                       | `http://localhost:5173` | Comma-separated browser origins allowed by CORS and the CSRF check   |
-| `SESSION_TTL_HOURS`                                   | `168`                   | Session lifetime                                                     |
-| `COOKIE_SECURE`                                       | `true` in production    | Secure flag on the session cookie. `false` is rejected in production |
-| `TRUST_PROXY`                                         | `0`                     | Number of reverse proxies in front of the API                        |
-| `AUTH_RATE_LIMIT_MAX`                                 | `20`                    | Sign-in and sign-up attempts per IP per 15 minutes                   |
-| `LOG_LEVEL`                                           | `info`                  | pino log level                                                       |
-| `SEED_DEMO_PASSWORD`                                  | none (seed only)        | Password for the seeded demo accounts                                |
-| `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `MYSQL_PORT` | dev values              | Docker Compose MySQL settings                                        |
-| `VITE_API_URL`                                        | `/api/v1`               | Client API base URL. In development, Vite proxies `/api` to `:4000`  |
+| Variable                                | Default                 | Purpose                                                              |
+| --------------------------------------- | ----------------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL`                          | none (required)         | MySQL connection string for the app                                  |
+| `TEST_DATABASE_URL`                     | none (tests only)       | Separate database for API tests. Its name must contain `test`        |
+| `PORT`                                  | `4000`                  | API port                                                             |
+| `NODE_ENV`                              | `development`           | `development`, `test` or `production`                                |
+| `CLIENT_ORIGIN`                         | `http://localhost:5173` | Comma-separated browser origins allowed by CORS and the CSRF check   |
+| `SESSION_TTL_HOURS`                     | `168`                   | Session lifetime                                                     |
+| `COOKIE_SECURE`                         | `true` in production    | Secure flag on the session cookie. `false` is rejected in production |
+| `TRUST_PROXY`                           | `0`                     | Number of reverse proxies in front of the API                        |
+| `AUTH_RATE_LIMIT_MAX`                   | `20`                    | Sign-in and sign-up attempts per IP per 15 minutes                   |
+| `LOG_LEVEL`                             | `info`                  | pino log level                                                       |
+| `SEED_DEMO_PASSWORD`                    | none (seed only)        | Password for the seeded demo accounts                                |
+| `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` | none (required)         | Docker Compose MySQL passwords. `MYSQL_PASSWORD` must match the URLs |
+| `MYSQL_PORT`                            | `3307`                  | Host port for MySQL (bound to 127.0.0.1)                             |
+| `VITE_API_URL`                          | `/api/v1`               | Client API base URL. In development, Vite proxies `/api` to `:4000`  |
 
 ## Scripts
 

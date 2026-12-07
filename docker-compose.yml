@@ -3,13 +3,15 @@ services:
     image: mysql:8.4
     container_name: nexus-mysql
     restart: unless-stopped
+    # Passwords come only from .env (no fallbacks), so no usable credential lives in the repository.
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-nexus_root_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: nexus
       MYSQL_USER: nexus
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nexus_dev_password}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
     ports:
-      - '${MYSQL_PORT:-3307}:3306'
+      # Loopback only: the development database is not reachable from the local network.
+      - '127.0.0.1:${MYSQL_PORT:-3307}:3306'
     volumes:
       - nexus-mysql-data:/var/lib/mysql
       - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro

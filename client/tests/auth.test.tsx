@@ -51,7 +51,7 @@ describe('authentication', () => {
     );
     const { router } = renderApp('/reports');
     await userEvent.type(await screen.findByLabelText('Email'), 'demo@example.com');
-    await userEvent.type(screen.getByLabelText('Password'), 'NexusDemo2026');
+    await userEvent.type(screen.getByLabelText('Password'), 'any-password-1');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/reports'));
     expect(csrf).toBe('nexus');
