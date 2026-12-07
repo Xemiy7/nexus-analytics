@@ -133,7 +133,10 @@ describe('GET /exports/orders.csv', () => {
     expect(res.headers['content-disposition']).toMatch(
       /attachment; filename="nexus-orders-report-\d{4}-\d{2}-\d{2}\.csv"/,
     );
-    const lines = res.text.replace(/^\uFEFF/, '').trim().split('\r\n');
+    const lines = res.text
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .split('\r\n');
     expect(lines[0]).toBe(
       'order_reference,order_date,customer_name,customer_email,status,channel,categories,items,currency,total',
     );

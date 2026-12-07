@@ -1,0 +1,43 @@
+{
+  "name": "@nexus/client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nexus Analytics web client (React + Vite).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "^26.1.0",
+    "msw": "^2.15.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@hookform/resolvers": "^5.9.2",
+    "@nexus/shared": "*",
+    "@tanstack/react-query": "^5.108.6",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router": "^7.18.7",
+    "recharts": "^3.11.3",
+    "zod": "^3.25.76"
+  }
+}

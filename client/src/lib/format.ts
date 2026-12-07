@@ -1,0 +1,78 @@
+/** Display formatting. Values arrive from the API already calculated; this only presents them. */
+
+const moneyFormatters = new Map<string, Intl.NumberFormat>();
+
+export function formatMoney(value: string | number, currency: string, opts: { compact?: boolean } = {}): string {
+  const key = `${currency}-${opts.compact ? 'c' : 'f'}`;
+  let formatter = moneyFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      ...(opts.compact ? { notation: 'compact', maximumFractionDigits: 1 } : { minimumFractionDigits: 2 }),
+    });
+    moneyFormatters.set(key, formatter);
+  }
+  return formatter.format(Number(value));
+}
+
+const integer = new Intl.NumberFormat('en-US');
+export const formatNumber = (value: number) => integer.format(value);
+
+export function formatPercent(fraction: number, digits = 1): string {
+  return `${(fraction * 100).toFixed(digits)}%`;
+}
+
+/** Signed percentage change, e.g. "+12.4%" or "−3.0%". */
+export function formatChange(fraction: number): string {
+  const pct = fraction * 100;
+  const abs = Math.abs(pct);
+  const text = abs >= 100 ? abs.toFixed(0) : abs.toFixed(1);
+  if (pct > 0) return `+${text}%`;
+  if (pct < 0) return `−${text}%`;
+  return '0.0%';
+}
+
+/** Formats an instant in the workspace timezone. */
+export function formatDateTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+export function formatDate(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(
+    new Date(iso),
+  );
+}
+
+/** Formats a calendar date string (YYYY-MM-DD) without timezone shifting. */
+export function formatCalendarDate(date: string, opts: { year?: boolean } = { year: true }): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    ...(opts.year ? { year: 'numeric' } : {}),
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+export function formatRange(from: string, to: string): string {
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  return `${formatCalendarDate(from, { year: !sameYear })} – ${formatCalendarDate(to)}`;
+}
+
+export function formatRelativeTime(iso: string, now: Date = new Date()): string {
+  const seconds = Math.round((now.getTime() - new Date(iso).getTime()) / 1000);
+  if (seconds < 45) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
+}
