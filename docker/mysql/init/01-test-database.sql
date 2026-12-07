@@ -4,4 +4,6 @@
 CREATE DATABASE IF NOT EXISTS nexus_test;
 GRANT ALL PRIVILEGES ON nexus_test.* TO 'nexus'@'%';
 GRANT CREATE, ALTER, DROP, REFERENCES, INDEX ON *.* TO 'nexus'@'%';
+-- Migrations that backfill data (UPDATE/INSERT) must also run on Prisma's temporary shadow database.
+GRANT ALL PRIVILEGES ON `prisma_migrate_shadow_db%`.* TO 'nexus'@'%';
 FLUSH PRIVILEGES;

@@ -6,7 +6,7 @@
  * Money is always a decimal string with two fraction digits (e.g. "1234.50").
  * Instants are ISO 8601 UTC strings; calendar dates are YYYY-MM-DD in the workspace timezone.
  */
-import type { Channel, Currency, DatePreset, Granularity, OrderStatus, Role } from './constants';
+import type { Channel, Currency, DatePreset, Granularity, OrderSource, OrderStatus, Role } from './constants';
 import type { Comparison } from './metrics';
 
 export interface ApiSuccess<T> {
@@ -27,6 +27,7 @@ export const ERROR_CODES = [
   'IMPORT_INVALID',
   'IMPORT_EXPIRED',
   'IMPORT_DUPLICATE',
+  'STALE_UPDATE',
   'CSRF_REJECTED',
   'INTERNAL_ERROR',
 ] as const;
@@ -155,6 +156,7 @@ export interface OrderRowDto {
   itemCount: number;
   categories: string[];
   total: string;
+  source: OrderSource;
 }
 
 export interface PaginatedDto<T> {
@@ -174,6 +176,54 @@ export interface OrdersReportDto extends PaginatedDto<OrderRowDto> {
 export interface CategoryDto {
   id: string;
   name: string;
+}
+
+/* ---------------------------------- Sales --------------------------------- */
+
+export interface OrderItemDto {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string | null;
+  category: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+}
+
+export interface OrderDetailDto {
+  id: string;
+  reference: string;
+  orderDate: string;
+  status: OrderStatus;
+  channel: Channel;
+  currency: Currency;
+  source: OrderSource;
+  notes: string | null;
+  customer: { id: string; name: string; email: string | null };
+  items: OrderItemDto[];
+  subtotal: string;
+  total: string;
+  importJob: { id: string; filename: string } | null;
+  createdBy: { id: string; name: string } | null;
+  createdAt: string;
+  /** Send back as `expectedUpdatedAt` when saving an edit. */
+  updatedAt: string;
+}
+
+export interface CustomerOptionDto {
+  id: string;
+  name: string;
+  email: string | null;
+}
+
+export interface ProductOptionDto {
+  id: string;
+  name: string;
+  sku: string | null;
+  category: { id: string; name: string };
+  /** The catalogue price, used to prefill a new sale line. */
+  unitPrice: string;
 }
 
 /* --------------------------------- Imports -------------------------------- */

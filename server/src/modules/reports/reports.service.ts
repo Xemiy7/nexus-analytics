@@ -62,6 +62,7 @@ export const orderRowSelect = {
   channel: true,
   currency: true,
   total: true,
+  source: true,
   customer: { select: { id: true, name: true, email: true } },
   items: { select: { quantity: true, product: { select: { name: true, category: { select: { name: true } } } } } },
 } satisfies Prisma.OrderSelect;
@@ -80,6 +81,7 @@ export function toOrderRowDto(order: OrderRow): OrderRowDto {
     itemCount: order.items.reduce((sum, i) => sum + i.quantity, 0),
     categories: [...new Set(order.items.map((i) => i.product.category.name))].sort(),
     total: centsToDecimal(decimalToCents(order.total)),
+    source: order.source,
   };
 }
 

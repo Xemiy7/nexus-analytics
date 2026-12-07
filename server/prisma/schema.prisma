@@ -41,6 +41,13 @@ enum Channel {
   wholesale
 }
 
+/// How an order entered the system.
+enum OrderSource {
+  manual
+  import
+  seed
+}
+
 enum ImportStatus {
   previewed
   completed
@@ -57,10 +64,11 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  memberships WorkspaceMember[]
-  sessions    Session[]
-  importJobs  ImportJob[]
-  auditLogs   AuditLog[]
+  memberships   WorkspaceMember[]
+  sessions      Session[]
+  importJobs    ImportJob[]
+  auditLogs     AuditLog[]
+  ordersCreated Order[]           @relation("OrderCreatedBy")
 }
 
 /// Server-side session. Only a SHA-256 hash of the cookie token is stored, so a database
@@ -170,14 +178,20 @@ model Order {
   currency    String      @db.Char(3)
   subtotal    Decimal     @db.Decimal(12, 2)
   total       Decimal     @db.Decimal(12, 2)
+  source      OrderSource @default(manual)
+  /// Free-text note entered with a manual sale.
+  notes       String?     @db.VarChar(500)
   /// Set when the order arrived through a CSV import.
   importJobId String?
+  /// The member who recorded a manual sale (null for seeded data or deleted users).
+  createdById String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   customer  Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
   importJob ImportJob?  @relation(fields: [importJobId], references: [id], onDelete: SetNull)
+  createdBy User?       @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   items     OrderItem[]
 
   @@unique([workspaceId, reference])
@@ -186,12 +200,15 @@ model Order {
   @@index([workspaceId, channel, orderDate])
   @@index([customerId])
   @@index([importJobId])
+  @@index([createdById])
 }
 
 model OrderItem {
   id        String  @id @default(cuid())
   orderId   String
   productId String
+  /// Display order of the line within its order (0-based).
+  position  Int     @default(0)
   quantity  Int
   unitPrice Decimal @db.Decimal(12, 2)
   lineTotal Decimal @db.Decimal(12, 2)

@@ -5,8 +5,64 @@ import {
   loginSchema,
   registerSchema,
   reportsQuerySchema,
+  saleInputSchema,
   updateWorkspaceSchema,
 } from '../src/schemas';
+
+describe('saleInputSchema', () => {
+  const form = {
+    reference: '',
+    orderDate: '2026-11-02',
+    orderTime: '',
+    customerId: '',
+    customerName: 'Walk-in Customer',
+    customerEmail: '',
+    status: 'paid',
+    channel: 'online_store',
+    notes: '',
+    lines: [{ productId: '', productName: 'Mug', category: 'Kitchen', quantity: '2', unitPrice: '9.5' }],
+  };
+
+  it('turns blank form fields into "not provided" and coerces quantities', () => {
+    const sale = saleInputSchema.parse(form);
+    expect(sale).toMatchObject({
+      reference: undefined,
+      orderTime: undefined,
+      customerEmail: undefined,
+      notes: undefined,
+    });
+    expect(sale.lines[0]).toEqual({
+      productId: undefined,
+      productName: 'Mug',
+      category: 'Kitchen',
+      quantity: 2,
+      unitPrice: '9.5',
+    });
+  });
+
+  it('reports the customer rule together with every other field error', () => {
+    const result = saleInputSchema.safeParse({
+      ...form,
+      customerName: '',
+      reference: '-bad ref',
+      lines: [{ productName: 'Mug', quantity: '1.5', unitPrice: '-1' }],
+    });
+    expect(result.success).toBe(false);
+    const paths = result.error!.issues.map((i) => i.path.join('.')).sort();
+    expect(paths).toEqual(['customerName', 'lines.0.category', 'lines.0.quantity', 'lines.0.unitPrice', 'reference']);
+  });
+
+  it('accepts an existing product by id without name or category', () => {
+    expect(
+      saleInputSchema.safeParse({ ...form, lines: [{ productId: 'p1', quantity: 1, unitPrice: '0' }] }).success,
+    ).toBe(true);
+  });
+
+  it('rejects dates before 2000 and malformed times', () => {
+    const result = saleInputSchema.safeParse({ ...form, orderDate: '1999-12-31', orderTime: '25:00' });
+    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual(['orderDate', 'orderTime']);
+  });
+});
 
 describe('registerSchema', () => {
   const valid = { name: 'Ada', email: ' Ada@Example.COM ', password: 'correct-horse-7', workspaceName: 'Acme' };

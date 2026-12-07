@@ -6,6 +6,8 @@ import { RequireAuth } from '../features/auth/RequireAuth';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ImportPage } from '../features/imports/ImportPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
+import { SaleDetailPage } from '../features/sales/SaleDetailPage';
+import { EditSalePage, NewSalePage } from '../features/sales/SaleFormPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { NotFoundPage, RouteErrorPage } from '../routes/ErrorPages';
 
@@ -26,6 +28,9 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'reports', element: <ReportsPage /> },
+          { path: 'sales/new', element: <NewSalePage /> },
+          { path: 'sales/:id', element: <SaleDetailPage /> },
+          { path: 'sales/:id/edit', element: <EditSalePage /> },
           { path: 'imports', element: <ImportPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <NotFoundPage /> },

@@ -43,7 +43,7 @@ export function toSearchParams(query: Query = {}): URLSearchParams {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   query?: Query;
   body?: unknown;
   /** Send without the workspace header (user-level endpoints). */

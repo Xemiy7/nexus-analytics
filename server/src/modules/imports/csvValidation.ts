@@ -3,7 +3,9 @@ import {
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
   MAX_MONEY_CENTS,
+  ORDER_REFERENCE_PATTERN,
   ORDER_STATUSES,
+  SALE_LIMITS,
   centsToDecimal,
   lineTotalCents,
   parseMoneyToCents,
@@ -104,12 +106,12 @@ export function parseImportCsv(buffer: Buffer): ParsedCsv {
   return { header: header as ImportColumn[], records };
 }
 
-const REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/#]{0,39}$/;
+const REFERENCE_PATTERN = ORDER_REFERENCE_PATTERN;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})?$/;
 const MIN_ORDER_DATE = Date.UTC(2000, 0, 1);
-const MAX_UNIT_PRICE_CENTS = 100_000_000; // 1,000,000.00
+const MAX_UNIT_PRICE_CENTS = SALE_LIMITS.maxUnitPriceCents;
 
 function isRealDate(date: string): boolean {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];

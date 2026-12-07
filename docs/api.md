@@ -29,6 +29,7 @@ Base URL: `/api/v1` (development: `http://localhost:4000/api/v1`, also proxied b
 | 409    | `EMAIL_UNAVAILABLE`      | Registration with an email that cannot be used (deliberately vague)          |
 | 409    | `IMPORT_DUPLICATE`       | The same file was already imported                                           |
 | 409    | `CONFLICT`               | State conflict, e.g. an import that is already confirmed                     |
+| 409    | `STALE_UPDATE`           | The sale changed after it was opened for editing (`expectedUpdatedAt`)       |
 | 410    | `IMPORT_EXPIRED`         | Preview older than 60 minutes                                                |
 | 413    | `PAYLOAD_TOO_LARGE`      | Upload larger than 2 MB                                                      |
 | 415    | `UNSUPPORTED_MEDIA_TYPE` | Upload is not a `.csv`                                                       |
@@ -94,6 +95,37 @@ dashboard, the report includes orders of every status.
 
 `GET /exports/orders.csv` takes the same filters (without paging) and streams a CSV attachment
 with a UTF-8 BOM. Values that start with `= + - @` are prefixed with `'` to block formula injection.
+
+## Sales (WS)
+
+| Method   | Path          | Roles                 | Notes                                                       |
+| -------- | ------------- | --------------------- | ----------------------------------------------------------- |
+| `GET`    | `/orders/:id` | all                   | One sale with its items, source, importer and recorder      |
+| `POST`   | `/orders`     | owner, admin, analyst | Record a sale. Returns `201` with the sale                  |
+| `PUT`    | `/orders/:id` | owner, admin, analyst | Replace a sale's fields and lines. Returns the updated sale |
+| `DELETE` | `/orders/:id` | owner, admin          | Delete a sale and its lines. Returns `204`                  |
+
+Request body for `POST` and `PUT`:
+
+| Field                                               | Notes                                                                                                                                                                                                                               |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reference`                                         | Optional, up to 40 characters (letters, digits, `. _ - / #`). Blank generates `S-yyMMdd-XXXX` on create and keeps the current one on edit. Unique per workspace                                                                     |
+| `orderDate`                                         | `YYYY-MM-DD`, from 2000-01-01, not in the future. Read as a calendar date in the workspace timezone                                                                                                                                 |
+| `orderTime`                                         | Optional `HH:MM`. Without it a past date is placed at 12:00 and today at the current time                                                                                                                                           |
+| `customerId` or `customerName` (+ `customerEmail?`) | An existing customer by id, or a name. A name is matched by email if given, else by name among customers without an email, else a new customer is created                                                                           |
+| `status`, `channel`                                 | As in the reports filters                                                                                                                                                                                                           |
+| `notes`                                             | Optional, up to 500 characters                                                                                                                                                                                                      |
+| `lines`                                             | 1–100 of `{ productId?, productName?, category?, quantity, unitPrice }`. Without `productId`, a product is matched by name (case-insensitive) or created; `category` is then required and must match an existing product's category |
+| `expectedUpdatedAt`                                 | `PUT` only, optional. The `updatedAt` the edit was based on. If the sale changed since, the request fails with `409 STALE_UPDATE`                                                                                                   |
+
+`quantity` is an integer from 1 to 10,000 and `unitPrice` a decimal string with at most two
+decimals, up to 1,000,000.00. Totals are computed on the server. Field errors come back in
+`fieldErrors` with dotted keys, e.g. `lines.1.category`. Every create, edit and delete is
+written to the audit log.
+
+`GET /catalog/customers` and `GET /catalog/products` (all roles) take `q` (max 100 characters)
+and `limit` (1–50, default 10). Customers match on name or email; active products on name or SKU.
+They return `[{ id, name, email }]` and `[{ id, name, sku, category: { id, name }, unitPrice }]`.
 
 ## Imports (WS, all roles)
 

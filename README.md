@@ -51,6 +51,15 @@ validated CSV import.
 - An orders report with search, status, channel, category and date filters, server-side sorting and pagination.
 - CSV export of the filtered report. The export is streamed, safe against spreadsheet formula injection, and opens correctly in Excel thanks to a UTF-8 BOM.
 
+**Record sales by hand**
+
+- Enter a sale with its date (and optional time), customer, status, channel, notes and any number of product lines. Line totals and the order total update as you type, using exact cents arithmetic.
+- Pick existing customers and products from suggestions, or type new ones: they are created when the sale is saved. A new product needs a category; existing categories are suggested.
+- Leave the reference blank to get a generated one (`S-yyMMdd-XXXX`), or enter your own invoice number. Duplicate references are rejected on the field.
+- Each sale has its own page with its items, source (entered manually, CSV import or demo data) and who recorded it. Owners, admins and analysts can record and edit sales; owners and admins can delete them.
+- Two people editing the same sale can't overwrite each other: the second save is refused with an explanation.
+- Manual sales count on the dashboard and in reports straight away, and are tagged **Manual** in the orders report.
+
 **CSV import**
 
 - Upload a CSV of order lines (up to 2 MB and 5,000 rows).
@@ -72,6 +81,10 @@ validated CSV import.
 | Orders report                                  | CSV import preview                                     |
 | ---------------------------------------------- | ------------------------------------------------------ |
 | ![Orders report](docs/screenshots/reports.png) | ![Import preview](docs/screenshots/import-preview.png) |
+
+| Record a sale                                      | Sale detail                                      |
+| -------------------------------------------------- | ------------------------------------------------ |
+| ![Record a sale](docs/screenshots/record-sale.png) | ![Sale detail](docs/screenshots/sale-detail.png) |
 
 | Settings                                   | Mobile                                                     | Sign in                                |
 | ------------------------------------------ | ---------------------------------------------------------- | -------------------------------------- |
@@ -209,11 +222,11 @@ Run from the repository root:
 
 ## Testing
 
-| Suite                | Tools                                                 | Covers                                                                                                                                              |
-| -------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared` (55 tests)  | Vitest                                                | money arithmetic, comparisons, CSV escaping, schemas                                                                                                |
-| `server` (118 tests) | Vitest + Supertest against a real MySQL test database | auth and sessions, CSRF, tenancy isolation, roles, dashboard maths, reports and export, CSV import (preview, confirm, duplicates, expiry), settings |
-| `client` (29 tests)  | Vitest + Testing Library + MSW                        | sign-in validation and errors, redirects and sign-out, dashboard states, filters in the URL, pagination, import flow, formatting                    |
+| Suite                | Tools                                                 | Covers                                                                                                                                                                                     |
+| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shared` (59 tests)  | Vitest                                                | money arithmetic, comparisons, CSV escaping, schemas                                                                                                                                       |
+| `server` (136 tests) | Vitest + Supertest against a real MySQL test database | auth and sessions, CSRF, tenancy isolation, roles, dashboard maths, reports and export, CSV import (preview, confirm, duplicates, expiry), recording, editing and deleting sales, settings |
+| `client` (41 tests)  | Vitest + Testing Library + MSW                        | sign-in validation and errors, redirects and sign-out, dashboard states, filters in the URL, pagination, import flow, sale form, sale detail and delete, formatting                        |
 
 The API tests need MySQL running (`npm run db:up`). They apply migrations to `TEST_DATABASE_URL`
 and refuse any database whose name does not contain `test`. See [docs/testing.md](docs/testing.md).
@@ -236,6 +249,9 @@ Base path `/api/v1`. Responses are `{ "data": ... }` on success and
 | `GET`                  | `/dashboard/breakdowns`                             | By channel, by category, top products     |
 | `GET`                  | `/reports/orders`, `/reports/categories`            | Filtered, paginated orders report         |
 | `GET`                  | `/exports/orders.csv`                               | Streamed CSV export of the report         |
+| `POST`                 | `/orders`                                           | Record a sale                             |
+| `GET` `PUT` `DELETE`   | `/orders/:id`                                       | Read, edit or delete one sale             |
+| `GET`                  | `/catalog/customers`, `/catalog/products`           | Suggestions for the sale form             |
 | `GET`                  | `/imports`, `/imports/:id`, `/imports/template.csv` | Import history, job detail, template      |
 | `POST`                 | `/imports/preview`, `/imports/confirm`              | Validate an upload, then commit it        |
 | `GET` `PATCH`          | `/settings/workspace`                               | Workspace settings                        |

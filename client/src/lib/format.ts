@@ -45,6 +45,21 @@ export function formatDateTime(iso: string, timeZone: string): string {
   }).format(new Date(iso));
 }
 
+/** Calendar date (YYYY-MM-DD) of an instant in a timezone. Defaults to now. */
+export function dateInZone(timeZone: string, at: Date | string = new Date()): string {
+  // en-CA formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(at),
+  );
+}
+
+/** 24-hour time (HH:MM) of an instant in a timezone. */
+export function timeInZone(timeZone: string, at: Date | string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    new Date(at),
+  );
+}
+
 /** Formats the time of day of an instant in the workspace timezone. */
 export function formatTime(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));

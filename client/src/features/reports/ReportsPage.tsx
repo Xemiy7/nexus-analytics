@@ -16,10 +16,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Plus,
   Search,
   X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -136,6 +138,7 @@ function SortHeader({
 export function ReportsPage() {
   const workspace = useWorkspace();
   const { can } = useSession();
+  const navigate = useNavigate();
   const toast = useToast();
   const { filters, update, reset, activeCount, pageSizes } = useReportFilters();
   const [search, setSearch] = useState(filters.q);
@@ -192,17 +195,24 @@ export function ReportsPage() {
           <h1 className="text-xl font-semibold tracking-tight text-ink">Orders report</h1>
           <p className="mt-1 text-sm text-ink-muted">Search, filter and export every order in this workspace.</p>
         </div>
-        {can('exportData') ? (
-          <Button
-            variant="secondary"
-            onClick={exportCsv}
-            loading={exporting}
-            disabled={!data || data.total === 0}
-            icon={<Download className="size-4" aria-hidden />}
-          >
-            Export CSV
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {can('exportData') ? (
+            <Button
+              variant="secondary"
+              onClick={exportCsv}
+              loading={exporting}
+              disabled={!data || data.total === 0}
+              icon={<Download className="size-4" aria-hidden />}
+            >
+              Export CSV
+            </Button>
+          ) : null}
+          {can('recordSales') ? (
+            <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => navigate('/sales/new')}>
+              Record sale
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <Card className="overflow-visible">
@@ -395,7 +405,16 @@ export function ReportsPage() {
                 <tbody>
                   {data.items.map((o) => (
                     <tr key={o.id} className="border-b border-line last:border-0 hover:bg-canvas/50">
-                      <td className="px-4 py-2.5 font-medium whitespace-nowrap text-ink">{o.reference}</td>
+                      <td className="px-4 py-2.5 font-medium whitespace-nowrap text-ink">
+                        <Link to={`/sales/${o.id}`} className="hover:text-accent hover:underline">
+                          {o.reference}
+                        </Link>
+                        {o.source === 'manual' ? (
+                          <span className="ml-1.5 rounded bg-canvas px-1 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line ring-inset">
+                            Manual
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-ink-muted">
                         {formatDateTime(o.orderDate, workspace.timezone)}
                       </td>

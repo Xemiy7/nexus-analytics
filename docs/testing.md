@@ -28,6 +28,7 @@ one file: `npm run test --workspace server -- tests/api/imports.test.ts`.
   - dashboard: metric values for known fixtures, excluded statuses, comparison, empty periods, conversion rate without traffic
   - reports: filters, search, sorting, pagination, CSV export content and injection escaping
   - imports: preview counts and errors, all-or-nothing orders, duplicate file (409), existing references, expiry (410), uploader-only confirm, double confirm
+  - sales: exact totals, generated and duplicate references, date placement in the workspace timezone, future dates rejected, customer and product reuse or creation, category conflicts, visibility on the dashboard and in reports, stale-edit 409, role rules for create and delete, audit entries, tenancy, catalogue lookups
   - settings: profile, password change revokes other sessions, workspace edits, member rules
 
 **Database safety.** `tests/globalSetup.ts` runs `prisma migrate deploy` against `TEST_DATABASE_URL`
@@ -43,18 +44,21 @@ unhandled request fails the test.
 - dashboard: metrics, signed changes, "No previous-period data", demo-data banner, error state with retry, empty states, preset in the URL, comparison toggle, trend table view
 - reports: filters from the URL, reset, debounced search, empty state, server sort and pagination
 - imports: client-side file checks, preview with row errors, confirm, duplicate rejection, nothing-to-import state
+- sales: recording with new and existing customers and products, exact running totals, validation and server field errors, unsaved-changes prompt, edit with `expectedUpdatedAt`, stale-edit message, detail page, delete confirmation, analysts can't delete, report links
 - formatting: money, signed changes, calendar ranges, workspace-timezone times
 
 The jsdom setup (`client/tests/setup.ts`) gives Recharts a fixed container size, because jsdom has
-no layout. It also adapts React Router's navigation `Request` to jsdom's `AbortSignal`.
+no layout. It also adapts React Router's navigation `Request` to jsdom's `AbortSignal`, and adds `showModal()`
+and `close()` to `<dialog>`, which jsdom does not implement.
 
 ## Manual end-to-end check
 
 Before a release, run the app (`npm run dev`) against seeded data and go through:
 sign-in, wrong password, every dashboard preset, the trend table, report filters and export,
 a CSV preview with a deliberately bad row, confirm, re-upload of the same file (rejected), the
-downloaded template (imports with zero rejections), settings as owner and as analyst, sign-out,
-and the dashboard and reports at a 390 px mobile width with no horizontal overflow.
+downloaded template (imports with zero rejections), recording a sale with a new product, a
+duplicate reference (rejected), editing and deleting that sale, settings as owner and as analyst, sign-out,
+and the dashboard, reports and sale form at a 390 px mobile width with no horizontal overflow.
 
 ## CI
 

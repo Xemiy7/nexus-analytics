@@ -1,4 +1,11 @@
-import type { BreakdownsDto, DashboardSummaryDto, OrdersReportDto, RevenueTrendDto, SessionDto } from '@nexus/shared';
+import type {
+  BreakdownsDto,
+  DashboardSummaryDto,
+  OrderDetailDto,
+  OrdersReportDto,
+  RevenueTrendDto,
+  SessionDto,
+} from '@nexus/shared';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -62,6 +69,7 @@ export function ordersPage(overrides: Partial<OrdersReportDto> = {}): OrdersRepo
         status: 'completed',
         channel: 'online_store',
         currency: 'USD',
+        source: 'seed',
         itemCount: 2,
         categories: ['Kitchen'],
         total: '99.90',
@@ -77,6 +85,39 @@ export function ordersPage(overrides: Partial<OrdersReportDto> = {}): OrdersRepo
   };
 }
 
+export function orderDetail(overrides: Partial<OrderDetailDto> = {}): OrderDetailDto {
+  return {
+    id: 'o1',
+    reference: 'S-261207-AB23',
+    orderDate: '2026-12-05T12:00:00.000Z',
+    status: 'paid',
+    channel: 'online_store',
+    currency: 'USD',
+    source: 'manual',
+    notes: 'Paid by card',
+    customer: { id: 'c1', name: 'Ada Fictional', email: 'ada@example.com' },
+    items: [
+      {
+        id: 'i1',
+        productId: 'p1',
+        productName: 'Cast Iron Skillet',
+        sku: 'KIT-CIS-01',
+        category: 'Kitchen',
+        quantity: 2,
+        unitPrice: '55.00',
+        lineTotal: '110.00',
+      },
+    ],
+    subtotal: '110.00',
+    total: '110.00',
+    importJob: null,
+    createdBy: { id: 'u1', name: 'Morgan Ellery' },
+    createdAt: '2026-12-05T12:00:00.000Z',
+    updatedAt: '2026-12-05T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
 /** Default happy-path handlers for a signed-in demo owner. Tests override per case. */
 export const handlers = [
   http.get(`${API}/auth/me`, () => HttpResponse.json({ data: session })),
@@ -86,6 +127,23 @@ export const handlers = [
   http.get(`${API}/reports/orders`, () => HttpResponse.json({ data: ordersPage() })),
   http.get(`${API}/reports/categories`, () => HttpResponse.json({ data: [{ id: 'c1', name: 'Kitchen' }] })),
   http.get(`${API}/imports`, () => HttpResponse.json({ data: [] })),
+  http.get(`${API}/orders/:id`, () => HttpResponse.json({ data: orderDetail() })),
+  http.get(`${API}/catalog/customers`, () =>
+    HttpResponse.json({ data: [{ id: 'c1', name: 'Ada Fictional', email: 'ada@example.com' }] }),
+  ),
+  http.get(`${API}/catalog/products`, () =>
+    HttpResponse.json({
+      data: [
+        {
+          id: 'p1',
+          name: 'Cast Iron Skillet',
+          sku: 'KIT-CIS-01',
+          category: { id: 'c1', name: 'Kitchen' },
+          unitPrice: '55.00',
+        },
+      ],
+    }),
+  ),
 ];
 
 export const server = setupServer(...handlers);

@@ -58,6 +58,10 @@ export const PERMISSIONS = {
   viewData: ['owner', 'admin', 'analyst'],
   exportData: ['owner', 'admin', 'analyst'],
   importData: ['owner', 'admin', 'analyst'],
+  /** Record and edit sales by hand. */
+  recordSales: ['owner', 'admin', 'analyst'],
+  /** Deleting a sale removes revenue history, so it is limited to owners and admins. */
+  deleteSales: ['owner', 'admin'],
   editWorkspace: ['owner', 'admin'],
   manageMembers: ['owner', 'admin'],
 } as const satisfies Record<string, readonly Role[]>;
@@ -102,6 +106,29 @@ export const IMPORT_LIMITS = {
   maxRows: 5000,
   previewRows: 50,
   previewTtlMinutes: 60,
+} as const;
+
+export const ORDER_SOURCES = ['manual', 'import', 'seed'] as const;
+export type OrderSource = (typeof ORDER_SOURCES)[number];
+
+export const ORDER_SOURCE_LABELS: Record<OrderSource, string> = {
+  manual: 'Entered manually',
+  import: 'CSV import',
+  seed: 'Demo data',
+};
+
+/** Order references: 1–40 letters, digits or . _ - / #, starting with a letter or digit. */
+export const ORDER_REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/#]{0,39}$/;
+
+/** Limits shared by manual sale entry and CSV import. */
+export const SALE_LIMITS = {
+  maxLines: 100,
+  maxQuantity: 10_000,
+  /** 1,000,000.00 */
+  maxUnitPriceCents: 100_000_000,
+  maxNotes: 500,
+  /** Earliest accepted order date. */
+  minDate: '2000-01-01',
 } as const;
 
 /** Header names a workspace-scoped request and a state-changing request must carry. */

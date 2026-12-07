@@ -18,6 +18,7 @@ erDiagram
   Workspace ||--o{ TrafficDaily : records
   Workspace ||--o{ ImportJob : has
   ImportJob |o--o{ Order : created
+  User |o--o{ Order : recorded
   Workspace ||--o{ AuditLog : has
 ```
 
@@ -27,24 +28,24 @@ erDiagram
 - **Money.** `DECIMAL(12,2)`, never floating point. Arithmetic happens in integer cents. Each order also stores its own `currency`, so its amounts are correct on their own.
 - **Time.** `DATETIME(3)` in UTC. `TrafficDaily.date` is a calendar `DATE` in the workspace timezone.
 - **IDs.** CUIDs, which are not sequential and so can't be enumerated.
-- **Deletes.** Deleting a workspace cascades to its data. Products and customers referenced by orders use `Restrict`, so history can't be orphaned. When an import job is deleted, orders keep existing (`SetNull`).
+- **Deletes.** Deleting a workspace cascades to its data. Products and customers referenced by orders use `Restrict`, so history can't be orphaned. When an import job or the user who recorded an order is deleted, orders keep existing (`SetNull`). Deleting an order deletes its lines (`Cascade`).
 
 ## Tables
 
-| Table             | Purpose                                                    | Notable columns and keys                                                                                                                       |
-| ----------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `User`            | Account                                                    | unique `email`, `passwordHash` (Argon2id), `status`                                                                                            |
-| `Session`         | Server-side session                                        | unique `tokenHash` (SHA-256 of the cookie token), `expiresAt`, `lastUsedAt`                                                                    |
-| `Workspace`       | Tenant                                                     | `currency` (ISO 4217), `timezone` (IANA), `isDemo`                                                                                             |
-| `WorkspaceMember` | User ↔ workspace with `role` (`owner`, `admin`, `analyst`) | unique `(userId, workspaceId)`                                                                                                                 |
-| `Customer`        | Buyer within a workspace                                   | optional `email`, unique per workspace                                                                                                         |
-| `Category`        | Product grouping                                           | unique name per workspace                                                                                                                      |
-| `Product`         | Catalogue item                                             | `unitPrice`, optional `sku`                                                                                                                    |
-| `Order`           | One purchase                                               | `reference`, `orderDate`, `status`, `channel`, `subtotal`, `total`, optional `importJobId`                                                     |
-| `OrderItem`       | Order line                                                 | `quantity`, `unitPrice`, `lineTotal` (= quantity × unitPrice)                                                                                  |
-| `TrafficDaily`    | Storefront sessions per day                                | unique `(workspaceId, date)`. Denominator of the conversion rate                                                                               |
-| `ImportJob`       | CSV upload lifecycle                                       | `fileHash`, `status` (`previewed`, `completed`, `failed`, `expired`), counts, `payload` (normalised rows until confirm), `errors`, `expiresAt` |
-| `AuditLog`        | Who changed what                                           | `action`, `entityType`, `entityId`, `metadata`                                                                                                 |
+| Table             | Purpose                                                    | Notable columns and keys                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `User`            | Account                                                    | unique `email`, `passwordHash` (Argon2id), `status`                                                                                                          |
+| `Session`         | Server-side session                                        | unique `tokenHash` (SHA-256 of the cookie token), `expiresAt`, `lastUsedAt`                                                                                  |
+| `Workspace`       | Tenant                                                     | `currency` (ISO 4217), `timezone` (IANA), `isDemo`                                                                                                           |
+| `WorkspaceMember` | User ↔ workspace with `role` (`owner`, `admin`, `analyst`) | unique `(userId, workspaceId)`                                                                                                                               |
+| `Customer`        | Buyer within a workspace                                   | optional `email`, unique per workspace                                                                                                                       |
+| `Category`        | Product grouping                                           | unique name per workspace                                                                                                                                    |
+| `Product`         | Catalogue item                                             | `unitPrice`, optional `sku`                                                                                                                                  |
+| `Order`           | One purchase                                               | `reference`, `orderDate`, `status`, `channel`, `subtotal`, `total`, `source` (`manual`, `import`, `seed`), optional `notes`, `importJobId` and `createdById` |
+| `OrderItem`       | Order line                                                 | `quantity`, `unitPrice`, `lineTotal` (= quantity × unitPrice), `position` (line order as entered)                                                            |
+| `TrafficDaily`    | Storefront sessions per day                                | unique `(workspaceId, date)`. Denominator of the conversion rate                                                                                             |
+| `ImportJob`       | CSV upload lifecycle                                       | `fileHash`, `status` (`previewed`, `completed`, `failed`, `expired`), counts, `payload` (normalised rows until confirm), `errors`, `expiresAt`               |
+| `AuditLog`        | Who changed what                                           | `action`, `entityType`, `entityId`, `metadata`                                                                                                               |
 
 ### Order status rules
 
@@ -77,6 +78,9 @@ They are chosen for the dashboard and report queries, which always filter by wor
 | Apply migrations in CI or production      | `cd server && npx prisma migrate deploy`                         |
 | Refresh the demo data                     | `npm run db:seed`. Replaces only workspaces with `isDemo = true` |
 | Wipe and rebuild the dev database         | `npm run db:reset`. **Deletes all data**                         |
+
+`prisma migrate dev` needs a temporary shadow database. The local MySQL init script grants the
+`nexus` user rights on `prisma_migrate_shadow_db%` for this; nothing else needs those rights.
 
 The seed fixtures (workspaces, catalogue, volumes) are in `server/prisma/demoWorkspaces.ts`. A
 fixed PRNG seed makes the data reproducible.

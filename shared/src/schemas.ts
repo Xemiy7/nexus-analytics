@@ -5,10 +5,13 @@ import {
   DATE_PRESETS,
   GRANULARITIES,
   MAX_PAGE_SIZE,
+  ORDER_REFERENCE_PATTERN,
   ORDER_STATUSES,
   REPORT_SORT_FIELDS,
   ROLES,
+  SALE_LIMITS,
 } from './constants';
+import { parseMoneyToCents } from './money';
 
 /* ---------------------------------- Auth --------------------------------- */
 
@@ -129,6 +132,116 @@ export const reportsQuerySchema = z
     }
   });
 export type ReportsQuery = z.output<typeof reportsQuerySchema>;
+
+/* ------------------------------ Manual sales ------------------------------ */
+
+/** Empty strings from form inputs mean "not provided". */
+const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .optional()
+    .transform((v) => v || undefined);
+
+const optionalId = z
+  .string()
+  .trim()
+  .max(40)
+  .optional()
+  .transform((v) => v || undefined);
+
+/** A non-negative amount with up to two decimals, as typed by a person (e.g. "49.9"). */
+export const moneyInputSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter an amount')
+  .refine((v) => {
+    const cents = parseMoneyToCents(v);
+    return cents !== null && cents >= 0 && cents <= SALE_LIMITS.maxUnitPriceCents;
+  }, 'Use a number from 0 to 1000000 with up to two decimals, e.g. 49.90');
+
+export const saleLineSchema = z
+  .object({
+    /** An existing product. When absent, `productName` + `category` describe a product to find or create. */
+    productId: optionalId,
+    productName: optionalText(120, 'Product name must be at most 120 characters'),
+    category: optionalText(80, 'Category must be at most 80 characters'),
+    quantity: z.coerce
+      .number({ invalid_type_error: 'Enter a quantity' })
+      .int('Use a whole number')
+      .min(1, 'Quantity must be at least 1')
+      .max(SALE_LIMITS.maxQuantity, `Quantity must be at most ${SALE_LIMITS.maxQuantity}`),
+    unitPrice: moneyInputSchema,
+  })
+  .superRefine((line, ctx) => {
+    if (line.productId) return;
+    if (!line.productName) {
+      ctx.addIssue({ code: 'custom', path: ['productName'], message: 'Choose a product or type a new one' });
+    }
+    if (!line.category) {
+      ctx.addIssue({ code: 'custom', path: ['category'], message: 'Category is required for a new product' });
+    }
+  });
+
+/**
+ * Customer fields carry a cross-field rule (an id or a name). They are validated as a separate
+ * schema intersected with the rest, so this rule reports alongside every other field error
+ * instead of only after all other fields are valid (Zod skips object refinements on failure).
+ */
+const saleCustomerSchema = z
+  .object({
+    customerId: optionalId,
+    customerName: optionalText(120, 'Customer name must be at most 120 characters'),
+    customerEmail: z
+      .union([z.literal(''), emailSchema])
+      .optional()
+      .transform((v) => v || undefined),
+  })
+  .superRefine((c, ctx) => {
+    if (!c.customerId && !c.customerName) {
+      ctx.addIssue({ code: 'custom', path: ['customerName'], message: 'Choose a customer or type a new name' });
+    }
+  });
+
+const saleFieldsSchema = z.object({
+  /** Leave empty to have one generated. */
+  reference: z
+    .string()
+    .trim()
+    .max(40, 'Reference must be at most 40 characters')
+    .refine(
+      (v) => v === '' || ORDER_REFERENCE_PATTERN.test(v),
+      'Use letters, digits or . _ - / #, starting with a letter or digit',
+    )
+    .optional()
+    .transform((v) => v || undefined),
+  /** Calendar date in the workspace timezone. "Not in the future" needs the timezone, so the API checks it. */
+  orderDate: isoDateSchema.refine((v) => v >= SALE_LIMITS.minDate, 'Date must be in the year 2000 or later'),
+  /** Optional local time (HH:MM). Without it the sale is placed at noon so it never shifts day. */
+  orderTime: z
+    .union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use the HH:MM format')])
+    .optional()
+    .transform((v) => v || undefined),
+  status: z.enum(ORDER_STATUSES, { errorMap: () => ({ message: 'Choose a status' }) }),
+  channel: z.enum(CHANNELS, { errorMap: () => ({ message: 'Choose a channel' }) }),
+  notes: optionalText(SALE_LIMITS.maxNotes, `Notes must be at most ${SALE_LIMITS.maxNotes} characters`),
+  lines: z
+    .array(saleLineSchema)
+    .min(1, 'Add at least one product')
+    .max(SALE_LIMITS.maxLines, `A sale can have at most ${SALE_LIMITS.maxLines} lines`),
+  /** For edits: the `updatedAt` the form was loaded with. A mismatch means someone else saved first. */
+  expectedUpdatedAt: z.string().datetime().optional(),
+});
+
+export const saleInputSchema = saleFieldsSchema.and(saleCustomerSchema);
+export type SaleInput = z.input<typeof saleInputSchema>;
+export type SaleData = z.output<typeof saleInputSchema>;
+
+export const catalogQuerySchema = z.object({
+  q: z.string().trim().max(100, 'Search is too long').optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
 
 /* --------------------------------- Imports -------------------------------- */
 

@@ -287,6 +287,7 @@ async function seedWorkspace(
         currency: fx.currency,
         subtotal: centsToDecimal(subtotal),
         total: centsToDecimal(subtotal),
+        source: 'seed',
       });
 
       if (

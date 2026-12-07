@@ -269,7 +269,9 @@ export async function confirmImport(workspace: WorkspaceRef, userId: string, imp
           currency: workspace.currency,
           subtotal: centsToDecimal(subtotal),
           total: centsToDecimal(subtotal),
+          source: 'import',
           importJobId: job.id,
+          createdById: userId,
         });
       }
       for (let i = 0; i < orderRows.length; i += 500) await tx.order.createMany({ data: orderRows.slice(i, i + 500) });

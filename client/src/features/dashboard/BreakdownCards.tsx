@@ -166,7 +166,11 @@ export function RecentOrdersCard({
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id} className="border-t border-line">
-                  <td className="py-2.5 font-medium text-ink">{o.reference}</td>
+                  <td className="py-2.5 font-medium text-ink">
+                    <Link to={`/sales/${o.id}`} className="hover:text-accent hover:underline">
+                      {o.reference}
+                    </Link>
+                  </td>
                   <td className="max-w-[12rem] truncate py-2.5 text-ink">{o.customer.name}</td>
                   <td className="py-2.5 whitespace-nowrap text-ink-muted">{formatDateTime(o.orderDate, timezone)}</td>
                   <td className="py-2.5 text-ink-muted">{CHANNEL_LABELS[o.channel]}</td>
