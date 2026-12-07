@@ -17,7 +17,7 @@ import { errorMessage } from '../../lib/errorMessage';
 import { useToast } from '../../components/ui/Toast';
 import { api, ApiError, downloadFile, uploadWithProgress } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { formatDateTime, formatNumber } from '../../lib/format';
+import { formatDateTime, formatMoney, formatNumber, formatTime } from '../../lib/format';
 import { useWorkspace } from '../auth/session';
 import { checkFile, MAX_IMPORT_MB as MAX_MB } from './checkFile';
 
@@ -35,7 +35,7 @@ const STATUS_TONE: Record<ImportStatus, 'success' | 'info' | 'danger' | 'neutral
 };
 const STATUS_TEXT: Record<ImportStatus, string> = {
   completed: 'Completed',
-  previewed: 'Awaiting confirmation',
+  previewed: 'Not confirmed',
   failed: 'Failed',
   expired: 'Expired',
 };
@@ -296,23 +296,25 @@ export function ImportPage() {
                 <caption className="sr-only">Import history</caption>
                 <thead className="text-xs text-ink-muted">
                   <tr>
-                    <th className="py-2 font-medium">File</th>
-                    <th className="py-2 font-medium">Uploaded</th>
-                    <th className="py-2 font-medium">By</th>
-                    <th className="py-2 text-right font-medium">Orders</th>
-                    <th className="py-2 text-right font-medium">Rejected rows</th>
+                    <th className="py-2 pr-4 font-medium">File</th>
+                    <th className="py-2 pr-4 font-medium">Uploaded</th>
+                    <th className="py-2 pr-4 font-medium">By</th>
+                    <th className="py-2 pr-4 text-right font-medium">Orders</th>
+                    <th className="py-2 text-right font-medium whitespace-nowrap">Rejected</th>
                     <th className="py-2 pl-4 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {history.data.map((job) => (
                     <tr key={job.id} className="border-t border-line">
-                      <td className="max-w-[14rem] truncate py-2.5 font-medium text-ink">{job.filename}</td>
-                      <td className="py-2.5 whitespace-nowrap text-ink-muted">
+                      <td className="max-w-[12rem] truncate py-2.5 pr-4 font-medium text-ink" title={job.filename}>
+                        {job.filename}
+                      </td>
+                      <td className="py-2.5 pr-4 whitespace-nowrap text-ink-muted">
                         {formatDateTime(job.createdAt, workspace.timezone)}
                       </td>
-                      <td className="py-2.5 text-ink-muted">{job.importedBy.name}</td>
-                      <td className="py-2.5 text-right text-ink tabular">{formatNumber(job.ordersCreated)}</td>
+                      <td className="py-2.5 pr-4 whitespace-nowrap text-ink-muted">{job.importedBy.name}</td>
+                      <td className="py-2.5 pr-4 text-right text-ink tabular">{formatNumber(job.ordersCreated)}</td>
                       <td className="py-2.5 text-right text-ink tabular">{formatNumber(job.rejectedRows)}</td>
                       <td className="py-2.5 pl-4">
                         <Badge tone={STATUS_TONE[job.status]}>{STATUS_TEXT[job.status]}</Badge>
@@ -364,12 +366,13 @@ function PreviewPanel({
   preview: ImportPreviewDto;
   confirm: { mutate: (id: string) => void; isPending: boolean };
 }) {
+  const workspace = useWorkspace();
   return (
     <div className="space-y-4">
       <div>
         <p className="text-sm font-medium text-ink">{preview.filename}</p>
         <p className="text-xs text-ink-subtle">
-          Validated on the server. This preview expires at {new Date(preview.expiresAt).toLocaleTimeString()}.
+          Validated on the server. This preview expires at {formatTime(preview.expiresAt, workspace.timezone)}.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -439,7 +442,9 @@ function PreviewPanel({
                 <td className="px-3 py-1.5 text-ink-muted">{r.status || '—'}</td>
                 <td className="max-w-[10rem] truncate px-3 py-1.5 text-ink">{r.productName || '—'}</td>
                 <td className="px-3 py-1.5 text-right text-ink tabular">{r.quantity || '—'}</td>
-                <td className="px-3 py-1.5 text-right text-ink tabular">{r.lineTotal ?? '—'}</td>
+                <td className="px-3 py-1.5 text-right text-ink tabular">
+                  {r.lineTotal === null ? '—' : formatMoney(r.lineTotal, workspace.currency)}
+                </td>
               </tr>
             ))}
           </tbody>

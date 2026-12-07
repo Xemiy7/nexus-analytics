@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatRange,
   formatRelativeTime,
+  formatTime,
 } from '../src/lib/format';
 
 describe('format helpers', () => {
@@ -30,6 +31,11 @@ describe('format helpers', () => {
     expect(formatCalendarDate('2026-01-01')).toBe('Jan 1, 2026');
     expect(formatRange('2026-11-08', '2026-12-07')).toBe('Nov 8 – Dec 7, 2026');
     expect(formatRange('2025-12-20', '2026-01-02')).toBe('Dec 20, 2025 – Jan 2, 2026');
+  });
+
+  it('formats times in the workspace timezone, not the browser timezone', () => {
+    expect(formatTime('2026-12-07T16:13:00Z', 'America/New_York')).toBe('11:13 AM');
+    expect(formatTime('2026-12-07T16:13:00Z', 'Europe/London')).toBe('4:13 PM');
   });
 
   it('formats relative times', () => {

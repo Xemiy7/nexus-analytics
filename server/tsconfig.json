@@ -4,5 +4,5 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["src", "prisma/seed.ts", "tests", "vitest.config.ts", "tsup.config.ts"]
+  "include": ["src", "prisma/seed.ts", "prisma/demoWorkspaces.ts", "tests", "vitest.config.ts", "tsup.config.ts"]
 }

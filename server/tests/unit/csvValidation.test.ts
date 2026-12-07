@@ -7,6 +7,7 @@ import {
   validateRecords,
 } from '../../src/modules/imports/csvValidation';
 import { sanitizeFilename } from '../../src/modules/imports/imports.service';
+import { DEMO_WORKSPACES } from '../../prisma/demoWorkspaces';
 
 const HEADER =
   'order_reference,order_date,customer_name,customer_email,status,channel,product_name,sku,category,quantity,unit_price';
@@ -18,6 +19,23 @@ describe('parseImportCsv', () => {
     const parsed = parseImportCsv(Buffer.from(IMPORT_TEMPLATE_CSV));
     expect(parsed.records).toHaveLength(3);
     expect(parsed.records[0]).toMatchObject({ order_reference: 'ORD-90001', quantity: '2', unit_price: '49.90' });
+  });
+
+  it('keeps the template importable into the demo workspaces', () => {
+    // The import rejects a product whose name or SKU already exists with a different category/SKU,
+    // so a template product that collides with the demo catalogue would fail for every new user.
+    const { records } = parseImportCsv(Buffer.from(IMPORT_TEMPLATE_CSV));
+    for (const fixture of DEMO_WORKSPACES) {
+      const catalogue = Object.entries(fixture.catalogue).flatMap(([category, items]) =>
+        items.map(([name, sku]) => ({ category, name: name.toLowerCase(), sku: sku.toLowerCase() })),
+      );
+      for (const record of records) {
+        const byName = catalogue.find((p) => p.name === record.product_name?.toLowerCase());
+        const bySku = record.sku ? catalogue.find((p) => p.sku === record.sku?.toLowerCase()) : undefined;
+        expect(byName, `${record.product_name} collides with ${fixture.name}`).toBeUndefined();
+        expect(bySku, `${record.sku} collides with ${fixture.name}`).toBeUndefined();
+      }
+    }
   });
 
   it('accepts columns in any order, with a BOM and quoted fields', () => {

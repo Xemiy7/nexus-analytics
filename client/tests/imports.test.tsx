@@ -104,6 +104,9 @@ describe('import flow', () => {
     expect(await screen.findByText('Rows to import')).toBeInTheDocument();
     expect(screen.getByText(/Quantity must be a whole number/)).toBeInTheDocument();
     expect(screen.getByText('Rejected')).toBeInTheDocument();
+    // Line totals use the workspace currency; the expiry time uses the workspace timezone (UTC here).
+    expect(screen.getByText('$20.00')).toBeInTheDocument();
+    expect(screen.getByText(/expires at \d{1,2}:\d{2} [AP]M/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Import 2 orders' }));
     expect(await screen.findByText('Import complete')).toBeInTheDocument();

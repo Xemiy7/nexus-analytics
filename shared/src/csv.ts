@@ -39,7 +39,7 @@ export const IMPORT_TEMPLATE_CSV =
   [
     IMPORT_COLUMNS.map((c) => c.name).join(','),
     'ORD-90001,2026-11-02,Ada Fictional,ada@example.com,completed,online_store,Linen Throw Blanket,HOME-LTB-01,Home,2,49.90',
-    'ORD-90001,2026-11-02,Ada Fictional,ada@example.com,completed,online_store,Ceramic Mug Set,HOME-CMS-04,Home,1,24.00',
+    'ORD-90001,2026-11-02,Ada Fictional,ada@example.com,completed,online_store,Stoneware Pasta Bowl,HOME-SPB-04,Home,1,24.00',
     'ORD-90002,2026-11-03T14:30:00Z,Ben Example,,paid,marketplace,Trail Running Socks,,Apparel,3,12.50',
   ].join('\r\n') + '\r\n';
 
