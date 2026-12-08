@@ -41,6 +41,34 @@ class TestRequest extends NodeRequest {
 }
 globalThis.Request = TestRequest as typeof Request;
 
+// jsdom's Blob/File lack the promise and stream readers that browsers ship. MSW turns an intercepted
+// XHR multipart upload into a native Request, and Node 22's undici calls blob.stream() while
+// serialising the FormData; without these the upload request never resolves.
+if (typeof Blob !== 'undefined' && !Blob.prototype.arrayBuffer) {
+  const readAsArrayBuffer = (blob: Blob) =>
+    new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+  Blob.prototype.arrayBuffer = function arrayBuffer(this: Blob) {
+    return readAsArrayBuffer(this);
+  };
+  Blob.prototype.text = async function text(this: Blob) {
+    return new TextDecoder().decode(await readAsArrayBuffer(this));
+  };
+  Blob.prototype.stream = function stream(this: Blob) {
+    const bytes = readAsArrayBuffer(this);
+    return new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(new Uint8Array(await bytes));
+        controller.close();
+      },
+    });
+  } as Blob['stream'];
+}
+
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   cleanup();
