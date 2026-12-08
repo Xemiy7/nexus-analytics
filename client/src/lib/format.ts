@@ -9,7 +9,11 @@ export function formatMoney(value: string | number, currency: string, opts: { co
     formatter = new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency,
-      ...(opts.compact ? { notation: 'compact', maximumFractionDigits: 1 } : { minimumFractionDigits: 2 }),
+      // Both bounds are explicit: ICU builds differ in their default minimum digits (e.g. "$125K"
+      // on one platform and "$125.0K" on another).
+      ...(opts.compact
+        ? { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 }
+        : { minimumFractionDigits: 2 }),
     });
     moneyFormatters.set(key, formatter);
   }

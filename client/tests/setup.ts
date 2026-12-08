@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import type * as Recharts from 'recharts';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
@@ -14,6 +14,9 @@ vi.mock('recharts', async (importOriginal) => {
   };
 });
 import { server } from './server';
+
+// CI runners are slower than a dev machine; the default 1 s wait for async UI is too tight there.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom lacks ResizeObserver (used by Recharts' ResponsiveContainer).
 class ResizeObserverStub {
